@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>压缩机频率工作台</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="config.js" defer></script>
+  <script src="calculations.js" defer></script>
+  <script src="surface-features.js" defer></script>
+  <script src="surface.js" defer></script>
+  <script src="data-table.js" defer></script>
+  <script src="app.js" defer></script>
+  <link rel="icon" href="../../assets/mark.svg">
+  <link rel="stylesheet" href="../../assets/navigation.css">
+  <script defer src="../../tools.js"></script>
+  <script defer src="../../assets/navigation.js"></script>
+</head>
+<body>
+  <main>
+    <div class="workspace-heading">
+      <div class="workspace-toolbar"><button id="sidebar-toggle" type="button" class="sidebar-toggle" aria-expanded="true" aria-controls="workspace-sidebar"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3" width="15" height="14" rx="2"/><path d="M7 3v14"/><path id="sidebar-toggle-chevron" d="m13 7-3 3 3 3"/></svg><span id="sidebar-toggle-label">收起侧栏</span></button></div>
+      <p class="header-help">选择工况，查看环境温度与出水温度下的频率边界。</p>
+      <section class="page-intro" aria-labelledby="page-title">
+        <p class="eyebrow"><span class="title-symbol" aria-hidden="true">∿</span><span>COMPRESSOR LAB</span><i aria-hidden="true"></i><span>频率边界计算</span></p><h1 id="page-title">压缩机频率上下限</h1>
+      </section>
+    </div>
+
+    <div id="fatal-error" class="error-banner" role="alert" hidden></div>
+    <section class="workspace" id="workspace" aria-label="工况查询与频率分析">
+      <div class="sidebar-column" id="workspace-sidebar">
+      <aside class="controls card" id="operating-settings">
+        <div class="section-heading"><h2><span class="section-index">01</span>工况设置</h2><span class="small-badge">实时计算</span></div>
+        <label class="field-label" for="config-select">P 参数配置</label>
+        <select id="config-select" aria-describedby="config-meta"></select>
+        <div class="config-meta" id="config-meta"></div>
+
+        <fieldset><legend>运行模式</legend><div class="segmented operating-modes" id="operating-modes">
+          <button type="button" data-mode="heating" class="selected" aria-pressed="true"><span aria-hidden="true">☀</span> 制热</button>
+          <button type="button" data-mode="cooling" aria-pressed="false"><span aria-hidden="true">❄</span> 制冷</button>
+          <button type="button" data-mode="dhw" aria-pressed="false"><span aria-hidden="true">♨</span> 热水</button>
+        </div></fieldset>
+
+        <fieldset><legend>功能模式 <span class="multi-hint">Ctrl + 点击多选</span></legend><div class="function-grid" id="function-modes" aria-describedby="function-help">
+          <button type="button" data-function="boost" aria-pressed="false"><strong>Boost</strong><span>强力</span></button>
+          <button type="button" data-function="normal" class="selected" aria-pressed="true"><strong>Normal</strong><span>常规</span></button>
+          <button type="button" data-function="eco" aria-pressed="false"><strong>ECO</strong><span>经济</span></button>
+          <button type="button" data-function="quiet" aria-pressed="false"><strong>Quiet</strong><span>静音</span></button>
+        </div><p class="field-help" id="function-help">单击切换；按住 Ctrl 点击可添加或取消模式。</p></fieldset>
+
+        <label class="field-label" for="quiet-level">静音档位</label>
+        <select id="quiet-level" disabled><option value="-1">−1：关闭</option></select>
+        <p class="field-help" id="quiet-help">仅 Quiet 模式可选择 0～2 档。</p>
+      </aside>
+
+      <section class="query-section query-card card" id="current-query" aria-labelledby="query-heading">
+          <div class="section-heading"><h2 id="query-heading"><span class="section-index">02</span>当前工况查询</h2><span class="location-symbol" aria-hidden="true">⌖</span></div>
+          <div class="temperature-heading"><label for="ta-input">室外环温 <span>TA</span></label><div class="number-unit"><input id="ta-input" type="number" min="-30" max="45" step="0.1" value="7" inputmode="decimal"><span>℃</span></div></div>
+          <input id="ta-range" class="range ambient-range" type="range" min="-30" max="45" step="0.1" value="7" aria-label="室外环温滑块">
+          <div class="range-labels"><span>−30℃</span><span>45℃</span></div>
+          <div class="temperature-heading"><label for="tw-input">出水温度 <span>Tw_outlet</span></label><div class="number-unit"><input id="tw-input" type="number" min="0" max="80" step="0.1" value="35" inputmode="decimal"><span>℃</span></div></div>
+          <input id="tw-range" class="range water-range" type="range" min="0" max="80" step="0.1" value="35" aria-label="出水温度滑块">
+          <div class="range-labels"><span>0℃</span><span>80℃</span></div>
+          <div class="target-query">
+            <div class="temperature-heading"><label for="target-input">目标水温 <span>T_target</span></label><div class="number-unit"><input id="target-input" type="number" min="0" max="80" step="0.1" value="40" inputmode="decimal"><span>℃</span></div></div>
+            <div class="hp-off-query">
+              <div class="temperature-heading"><label for="hp-off-input">ΔTW_HP_OFF</label><div class="number-unit"><input id="hp-off-input" type="number" min="0" max="20" step="0.1" value="0" inputmode="decimal" aria-describedby="hp-off-help"><span>℃</span></div></div>
+              <p class="field-help" id="hp-off-help">上次达温停机进出水温差</p>
+              <p class="query-error" id="hp-off-error" role="alert" hidden></p>
+            </div>
+            <div class="delta-summary"><span>ΔT <strong id="delta-result">5</strong>℃</span><span id="delta-band">4＜ΔT≤6℃</span></div>
+            <p class="query-error" id="target-error" role="alert" hidden></p>
+          </div>
+          <p class="query-error" id="query-error" role="alert" hidden></p>
+          <p class="field-help" id="water-help">输入温度或点击曲面，查询与定位双向联动。</p>
+      </section>
+
+      <section class="parameters card" id="parameters" data-hub-section="机型参数">
+        <div class="parameters-heading"><div><h2><span class="section-index">03</span>机型 P 参数</h2></div><span class="parameter-status" id="parameter-status">28 个参数</span></div>
+        <div class="parameter-topbar"><div class="parameter-tabs" role="tablist" aria-label="参数分类"><button id="tab-heating" class="selected" role="tab" aria-selected="true" aria-controls="parameter-grid" data-group="heating">制热上限 <span>12</span></button><button id="tab-cooling" role="tab" aria-selected="false" aria-controls="parameter-grid" data-group="cooling" tabindex="-1">制冷上限 <span>9</span></button><button id="tab-minimum" role="tab" aria-selected="false" aria-controls="parameter-grid" data-group="minimum" tabindex="-1">频率下限 <span>7</span></button></div><button id="restore-config" class="text-button" type="button">恢复所选配置</button></div>
+        <div class="error-banner parameter-errors" id="parameter-errors" role="alert" hidden></div>
+        <div id="parameter-grid" class="parameter-grid" role="tabpanel" aria-labelledby="tab-heating"></div>
+        <div class="save-bar"><div><label for="save-name">记录名称</label><input id="save-name" maxlength="80" value="默认配置" placeholder="例如：6kW 制热参数调整"></div><span id="save-description">保存参数、机型信息和当前工况</span><button id="save-record" type="button" class="primary-button"><span aria-hidden="true">＋</span> 保存到历史</button></div>
+      </section>
+
+      <section class="history-section card" id="history" data-hub-section="保存记录">
+        <div class="history-heading"><div><h2><span class="section-index">04</span>保存记录 <span class="count-badge" id="history-count">0</span></h2></div><span class="database-status" id="database-status">正在连接本地数据库…</span></div>
+        <div id="history-list" class="history-list"><div class="empty-history"><span aria-hidden="true">▤</span><strong>还没有保存记录</strong><p>调整参数后，点击“保存到历史”保留当前方案。</p></div></div>
+      </section>
+      </div>
+
+      <div class="analysis-column" id="analysis" data-hub-section="曲面分析">
+        <p class="metrics-caption" id="metrics-caption">当前读数：Normal / 常规</p>
+        <div class="metrics" aria-live="polite" aria-atomic="true">
+          <div class="metric upper-metric"><span class="metric-label"><i></i>控制上限</span><div><strong id="upper-result">—</strong><span class="metric-unit">Hz</span></div><p id="upper-detail">公式上限 — Hz</p></div>
+          <div class="metric lower-metric"><span class="metric-label"><i></i>频率下限</span><div><strong id="lower-result">—</strong><span class="metric-unit">Hz</span></div><p id="lower-detail">取环温与水温下限的较大值</p></div>
+          <div class="metric range-metric"><span class="metric-label">有效控制范围</span><div><strong id="range-result">—</strong><span class="metric-unit">Hz</span></div><p id="range-detail">下限优先 · 结果向下取整</p></div>
+          <div class="metric initial-metric"><span class="metric-label"><i></i>初始启动频率</span><div><strong id="initial-result">—</strong><span class="metric-unit">Hz</span></div><p id="initial-detail">按温差与 Normal 上限计算</p><p id="initial-limit-detail"></p></div>
+        </div>
+
+        <div class="multi-query card" id="multi-query" hidden>
+          <div class="multi-query-heading"><h3>当前工况 · 多模式对比</h3><span>点击模式名称切换上方读数</span></div>
+          <div class="comparison-scroll"><table class="comparison-table"><thead><tr><th scope="col">功能模式</th><th scope="col">公式上限</th><th scope="col">控制上限</th><th scope="col">下限</th><th scope="col">控制范围</th><th scope="col">初始频率</th></tr></thead><tbody id="comparison-results"></tbody></table></div>
+        </div>
+
+        <div class="chart-card card">
+          <div class="chart-heading"><div><h2>频率上下限与初始曲面</h2><p id="chart-description">制热 · Normal / 常规</p></div><div class="chart-actions"><button id="reset-view" type="button" class="icon-button" title="恢复默认视角">↺ <span>复位视角</span></button><button id="top-view" type="button" class="icon-button" title="从上方查看曲面">俯视</button></div></div>
+          <div class="chart-toolbar"><div class="legend"><label><input id="show-upper" type="checkbox" checked><i class="upper-dot"></i>控制上限</label><label><input id="show-lower" type="checkbox" checked><i class="lower-dot"></i>频率下限</label><label><input id="show-initial" type="checkbox" checked><i class="initial-dot"></i>初始频率</label><label><input id="show-breaks" type="checkbox" checked><i class="break-line-key"></i>拐点线</label></div><span class="point-legend"><i></i>当前工况</span></div>
+          <div class="mode-legend" id="mode-legend" aria-label="各功能模式的上限暖色、下限冷色、初始频率紫色图例"></div>
+          <div class="plot-container" id="plot-container">
+            <canvas id="surface-canvas" tabindex="0" role="img" aria-label="三维频率曲面。横轴为环温 TA，纵深轴为出水温度 Tw_outlet，竖轴为频率。单击曲面同步查询输入，拖动旋转，滚轮缩放，方向键旋转，Home 复位。"></canvas>
+            <div class="surface-tooltip" id="surface-tooltip" role="tooltip" hidden></div>
+            <div class="plot-status" id="plot-status" hidden>参数待修正 · 曲面保留上一次有效结果</div>
+          </div>
+          <p class="overlap-note" id="overlap-note" hidden>相同曲面以各模式分色条带显示；各功能模式的下限相同。</p>
+          <div class="chart-footer"><span><span aria-hidden="true">⤧</span> 点击查询<span class="dot-separator">·</span>拖动旋转<span class="dot-separator">·</span>滚轮缩放</span><span id="point-label">TA 7℃ / 出水 35℃</span></div>
+        </div>
+
+        <div class="priority-notice" id="priority-notice" role="status" hidden></div>
+        <div class="calculation-strip"><span class="strip-icon" aria-hidden="true">ƒ</span><p id="calculation-summary">加载计算规则…</p></div>
+
+        <div class="notes-grid"><p><b>上限更新备注</b>为避免环温变化导致频率波动，环温变化2℃才更新频率上限。</p><p><b>下限更新备注</b>为避免环温变化导致频率波动，环温变化2℃才更新频率下限。</p></div>
+
+        <section class="frequency-data card" id="frequency-data" data-hub-section="二维频率表">
+          <div class="data-heading"><h2><span class="section-index">05</span>二维频率数据表</h2><button id="export-frequency-table" type="button" class="icon-button">导出 CSV</button></div>
+          <div class="data-controls"><div class="data-kind-tabs" id="data-kind-tabs" role="tablist" aria-label="频率数据类型"><button type="button" data-kind="upper" class="selected" role="tab" aria-selected="true">控制上限</button><button type="button" data-kind="lower" role="tab" aria-selected="false">频率下限</button><button type="button" data-kind="initial" role="tab" aria-selected="false">初始频率</button></div><div class="data-mode-control"><label for="table-function-select">功能模式</label><select id="table-function-select"></select></div></div>
+          <p id="table-context" class="data-context">行：环温 / 列：出水温度 · 间隔 1℃ · 单位 Hz</p>
+          <div class="table-mark-legend"><span><i class="row-mark-key"></i>拐点行</span><span><i class="column-mark-key"></i>拐点列</span><span><i class="current-mark-key"></i>当前查询</span><span class="table-mark-help">非整数拐点标记两侧相邻温度</span></div>
+          <div id="table-status" class="table-status" hidden></div>
+          <div class="frequency-table-scroll" id="frequency-table-scroll"><table class="frequency-table" id="frequency-table"><thead id="frequency-table-head"></thead><tbody id="frequency-table-body"></tbody></table></div>
+          <div class="data-footer"><span id="table-point-label"></span><button type="button" class="text-button" id="locate-table-point">定位当前工况</button></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="page-footer"><span>COMPRESSOR LAB <i>/</i> 频率边界分析工具</span><span>机型默认值与静音表可在 <code>config.js</code> 中编辑。</span></footer>
+  </main>
+  <div class="toast" id="toast" role="status" hidden></div>
+  <noscript><div class="error-banner">请启用 JavaScript 后使用本工具。</div></noscript>
+</body>
+</html>

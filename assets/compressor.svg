@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 258">
+  <defs>
+    <linearGradient id="case">
+      <stop stop-color="#103d7e"/><stop offset=".045" stop-color="#29589d"/>
+      <stop offset=".19" stop-color="#588fee"/><stop offset=".27" stop-color="#5084e2"/>
+      <stop offset=".45" stop-color="#366ace"/><stop offset=".68" stop-color="#1a49a1"/>
+      <stop offset=".9" stop-color="#0d3171"/><stop offset="1" stop-color="#254f9f"/>
+    </linearGradient>
+    <linearGradient id="base">
+      <stop stop-color="#193157"/><stop offset=".25" stop-color="#3e639c"/>
+      <stop offset=".66" stop-color="#1e4177"/><stop offset="1" stop-color="#0b254c"/>
+    </linearGradient>
+    <linearGradient id="metal">
+      <stop stop-color="#495768"/><stop offset=".17" stop-color="#8f9ba9"/><stop offset=".32" stop-color="#f8fcff"/>
+      <stop offset=".6" stop-color="#bfcad2"/><stop offset=".88" stop-color="#74899d"/><stop offset="1" stop-color="#a3aebf"/>
+    </linearGradient>
+    <linearGradient id="brass">
+      <stop stop-color="#ad5931"/><stop offset=".21" stop-color="#f4a879"/><stop offset=".35" stop-color="#ffdab2"/>
+      <stop offset=".65" stop-color="#cf7b4e"/><stop offset=".88" stop-color="#98411e"/><stop offset="1" stop-color="#d48958"/>
+    </linearGradient>
+    <radialGradient id="dome" cx=".32" cy=".1" r=".7">
+      <stop stop-color="#92bbff"/><stop offset=".48" stop-color="#5e93f3"/><stop offset="1" stop-color="#3466c2"/>
+    </radialGradient>
+    <linearGradient id="signal">
+      <stop stop-color="#5988ed" stop-opacity="0"/><stop offset=".16" stop-color="#6797f4"/><stop offset=".84" stop-color="#6797f4"/><stop offset="1" stop-color="#5988ed" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="blur" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="7"/></filter>
+    <g id="node"><circle r="5" fill="white" stroke="#729bf2" stroke-width="1.6"/><circle r="2" fill="#6797ef"/></g>
+    <g id="foot">
+      <path d="M-14 0v7c0 9 28 9 28 0V0" fill="#182a48"/>
+      <ellipse rx="14" ry="6" fill="#62718a"/>
+    </g>
+    <g id="hole">
+      <ellipse rx="9" ry="4" fill="#7098d2"/>
+      <ellipse cy="1" rx="7.5" ry="3.3" fill="#0e2749"/>
+    </g>
+    <g id="port">
+      <path d="M-14 0v7c0 7 28 7 28 0V0" fill="url(#base)"/>
+      <ellipse rx="14" ry="5" fill="#799fe3"/>
+      <path d="M-10-5v6c0 5 20 5 20 0v-6" fill="url(#metal)"/>
+      <ellipse cy="-5" rx="10" ry="3.4" fill="#d2e1f0"/>
+      <path d="M-7-26v21c0 4 14 4 14 0v-21" fill="url(#brass)"/>
+      <ellipse cy="-26" rx="7" ry="2.6" fill="#fdc499"/>
+      <ellipse cy="-26" rx="5.4" ry="1.8" fill="#7b3825"/>
+      <path d="M-7-20c0 4 14 4 14 0" stroke="#964930" opacity=".7" fill="none"/>
+    </g>
+    <path id="wave" d="M-15 127C13 77 38 77 58 127S97 202 122 127 165 40 190 127 233 205 257 127 297 58 322 127 363 212 391 127 434 51 459 127 498 193 522 127 566 56 587 127"/>
+  </defs>
+  <g fill="none" stroke="url(#signal)">
+    <use href="#wave" stroke-width="1.7"/>
+    <use href="#wave" transform="translate(0 227) scale(1 -.8)" opacity=".45" stroke-dasharray="5 5"/>
+    <path d="M0 127h560" stroke-dasharray="4 5" opacity=".7"/>
+    <path d="M26 55h10m-5-5v10m480 142h10m-5-5v10" stroke="#719cec" opacity=".7"/>
+  </g>
+  <use href="#node" x="122" y="127"/><use href="#node" x="459" y="127"/>
+  <ellipse cx="284" cy="218" rx="108" ry="18" fill="#225092" opacity=".23" filter="url(#blur)"/>
+  <ellipse cx="273" cy="217" rx="70" ry="13" fill="#193255" opacity=".3" filter="url(#blur)"/>
+  <!-- Mounting plate -->
+  <use href="#foot" x="192" y="205"/><use href="#foot" x="266" y="225"/><use href="#foot" x="341" y="202"/>
+  <path d="m177 198 11-5 86 9 80-6v8q0 5-12 7l-62 18q-14 5-28 1l-67-19q-9-3-8-7Z" fill="url(#base)"/>
+  <path d="m183 193 58-19q20-5 37-1l69 19q15 4 0 10l-68 21q-13 4-26 0l-70-19q-15-5 0-11" fill="#385d9c"/>
+  <path d="m183 204 70 19q13 4 26 0l68-21" stroke="#6f9ad9" stroke-width="1.2" fill="none"/>
+  <use href="#hole" x="192" y="199"/><use href="#hole" x="266" y="219"/><use href="#hole" x="341" y="197"/>
+  <!-- Compressor shell, lid and discharge pipe -->
+  <path d="M207 172v15c0 36 115 36 115 0v-15" fill="url(#base)"/>
+  <path d="M204 64v114c0 39 121 39 121 0V64" fill="url(#case)"/>
+  <path d="M204 163c0 38 121 38 121 0v5c0 38-121 38-121 0Z" fill="#103778" opacity=".66"/>
+  <path d="M204 169c0 38 121 38 121 0" stroke="#88b6ff" opacity=".75" fill="none"/>
+  <path d="M204 72c0 36 121 36 121 0v6c0 36-121 36-121 0Z" fill="#0f3067"/>
+  <path d="M204 79c0 36 121 36 121 0" stroke="#80b3ff" fill="none"/>
+  <path d="M204 71v-8c0-41 121-41 121 0v8c0 36-121 36-121 0" fill="url(#case)"/>
+  <ellipse cx="264.5" cy="61" rx="60.5" ry="27" fill="url(#dome)"/>
+  <path d="M207 53c-7 19 42 37 92 27" stroke="#a5caff" opacity=".7" fill="none"/>
+  <ellipse cx="263" cy="55" rx="37" ry="14" fill="#4774cd"/>
+  <ellipse cx="263" cy="54" rx="36" ry="13" fill="url(#dome)"/>
+  <use href="#port" x="258" y="48"/>
+  <g transform="translate(283 61) scale(.58)">
+    <path d="M-14 0v7c0 7 28 7 28 0V0" fill="url(#base)"/>
+    <ellipse rx="14" ry="5" fill="#9fbdf3"/>
+    <path d="M-10-7v8c0 5 20 5 20 0v-8" fill="url(#metal)"/>
+    <ellipse cy="-7" rx="10" ry="3.4" fill="#d2e1f0"/>
+  </g>
+  <!-- Insulated connector and identification plate -->
+  <path d="m203 92 12-5 30 11 1 35-15 7-28-14Z" fill="#122c50" opacity=".65"/>
+  <path d="m197 90 12-5 29 11-12 6Z" fill="#536989"/>
+  <path d="m197 90 29 12v32l-29-13Z" fill="#233c62"/>
+  <path d="m226 102 12-6v32l-12 6Z" fill="#132a49"/>
+  <path d="m201 97 21 9v20l-21-9Z" stroke="#526b91" fill="#1d355b"/>
+  <ellipse cx="211" cy="111" rx="3.2" ry="4" fill="#b1c3d8"/>
+  <path d="m209 110 4 2" stroke="#435675"/>
+  <g transform="translate(253 121) skewY(-3)">
+    <rect width="39" height="31" rx="2" fill="#d5e3fa"/>
+    <path d="M5 5h15m2 0h6M5 9h29M5 12h10m2 0h13M5 15h28M5 18h24" fill="none" stroke="#637ca4" stroke-width="1.4"/>
+    <path d="M5 25h29" stroke="#344d79" stroke-dasharray="2 1 1 2 3 1 1 1" stroke-width="5"/>
+  </g>
+  <!-- Accumulator with copper line and retaining strap -->
+  <path d="M348 175v6q0 20-26 19l-16-2" stroke="#914a29" stroke-width="15" fill="none"/>
+  <path d="M346 175v6q0 19-24 16l-14-2" stroke="#df9062" stroke-width="9" fill="none"/>
+  <path d="M344 175v6q0 17-22 14l-12-2" stroke="#ffd2a5" stroke-width="2.5" fill="none"/>
+  <path d="M320 94v70c0 28 56 28 56 0V94" fill="url(#case)"/>
+  <ellipse cx="348" cy="94" rx="28" ry="16" fill="url(#dome)"/>
+  <path d="M320 102c0 18 56 18 56 0m-56 57c0 18 56 18 56 0" fill="none" stroke="#0d366f" stroke-width="2"/>
+  <path d="M320 104c0 18 56 18 56 0m-56 57c0 18 56 18 56 0" fill="none" stroke="#95c0ff" opacity=".7"/>
+  <use href="#port" x="348" y="85"/>
+  <path d="M313 128c10 16 61 15 63-2v14c-4 16-49 15-63 1Z" fill="url(#metal)"/>
+  <path d="M316 131c14 14 57 11 60-4" fill="none" stroke="#dbe8f7"/>
+  <path d="m308 126 14 3v17l-14-3Z" fill="#8b9ab1"/>
+  <path d="m308 126 14 3 3-2-13-4Z" fill="#d7e5f5"/>
+  <circle cx="315" cy="136" r="4" fill="url(#metal)"/><path d="m313 136 4 1" stroke="#4b6273"/>
+</svg>
