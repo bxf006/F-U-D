@@ -197,17 +197,23 @@
   // 旧记录缺少停机温差时按 0℃ 处理；该变量只参与初始频率，不改变上下限。
   function validInitialSettings(state) {
     const offset = state.deltaTwHpOff === undefined ? 0 : state.deltaTwHpOff;
-    return MODES.includes(state.mode) && Number.isFinite(state.targetTw) && state.targetTw >= 0 && state.targetTw <= 80 && Number.isFinite(offset) && offset >= 0 && offset <= 20;
+    return (state.supplyTw === undefined || (Number.isFinite(state.supplyTw) && state.supplyTw >= 0 && state.supplyTw <= 80)) && MODES.includes(state.mode) && Number.isFinite(state.targetTw) && state.targetTw >= 0 && state.targetTw <= 80 && Number.isFinite(offset) && offset >= 0 && offset <= 20;
   }
 
-  /** 制热 / 热水：目标 - 出水 - 停机温差；制冷：出水 - 目标 - 停机温差。 */
+  /**
+   * tw 始终是板换出水，供上下限使用；supplyTw 是查询输入的一次侧总供水。
+   * 曲面/二维表采样时用 waterAxisOffset 将板换轴换算为供水轴：Tw=tw+差值。
+   * 制热/热水：目标-供水-停机温差；制冷：供水-目标-停机温差。
+   * 保留旧调用未提供 supplyTw 时沿用 tw 的兼容行为。
+   */
   function calculateDeltaT(state) {
     if (!MODES.includes(state.mode)) throw new RangeError('无效的运行模式。');
     if (!Number.isFinite(state.targetTw) || state.targetTw < 0 || state.targetTw > 80) throw new RangeError('目标水温必须在 0～80℃。');
-    if (!Number.isFinite(state.tw) || state.tw < 0 || state.tw > 80) throw new RangeError('出水温度必须在 0～80℃。');
+    const supplyTw = state.waterAxisOffset !== undefined ? state.tw + state.waterAxisOffset : (state.supplyTw ?? state.tw);
+    if (!Number.isFinite(supplyTw) || (state.waterAxisOffset === undefined && (supplyTw < 0 || supplyTw > 80))) throw new RangeError('一次侧总供水必须在 0～80℃。');
     const offset = state.deltaTwHpOff === undefined ? 0 : state.deltaTwHpOff;
     if (!Number.isFinite(offset) || offset < 0 || offset > 20) throw new RangeError('ΔTW_HP_OFF 必须在 0～20℃。');
-    const difference = state.mode === 'cooling' ? state.tw - state.targetTw : state.targetTw - state.tw;
+    const difference = state.mode === 'cooling' ? supplyTw - state.targetTw : state.targetTw - supplyTw;
     const deltaT = Math.max(0, difference - offset);
     // 只消除阈值附近的浮点机器误差，防止 35.9 / 2.1 等输入把 2℃ 判到 >2℃。
     const tolerance = Number.EPSILON * Math.max(1, Math.abs(state.tw), Math.abs(state.targetTw), offset) * 16;
@@ -220,7 +226,7 @@
     if (!validInitialSettings(state)) return [];
     const offset = state.deltaTwHpOff === undefined ? 0 : state.deltaTwHpOff;
     const direction = state.mode === 'cooling' ? 1 : -1;
-    return [2, 4, 6].map(delta => state.targetTw + direction * (offset + delta)).filter(tw => tw >= 0 && tw <= 80);
+    return [2, 4, 6].map(delta => state.targetTw + direction * (offset + delta) - (state.waterAxisOffset || 0)).filter(tw => tw >= 0 && tw <= 80);
   }
 
   /**

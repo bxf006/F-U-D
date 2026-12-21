@@ -6,7 +6,7 @@ window.toolCatalog = [
     path: 'tools/eev/index.html',
     description: '计算初始开度与最小开度，查看进出水温差对开度的影响。',
     tags: ['温差联动', '三维曲面', '数据导出'],
-    keywords: 'EEV 电子膨胀阀 制热 最小开度 热力图 开度查询 阶梯曲面 二维表 CSV P参数',
+    keywords: 'EEV 电子膨胀阀 制热 最小开度 热力图 开度查询 阶梯曲面 二维表 区间 逐度 拐点 CSV P参数调试',
     image: 'assets/valve.svg',
     icon: 'valve',
     color: 'teal'
@@ -14,9 +14,9 @@ window.toolCatalog = [
   {
     name: '压缩机频率上下限',
     path: 'tools/compressor/index.html',
-    description: '查询频率上下限，结合目标水温和停机温差计算初始启动频率。',
+    description: '按板换出水查询频率上下限，结合一次侧总供水计算初始启动频率。',
     tags: ['初始频率', '多模式对比', '二维频率表'],
-    keywords: 'COMP compressor 频率上限 频率下限 启动频率 初始曲面 三维曲面 ΔTW_HP_OFF 静音限幅 制冷 制热 热水 Hz P参数 Quiet Boost Normal ECO 二维表 CSV 数据导出',
+    keywords: 'COMP compressor 频率上限 频率下限 启动频率 初始曲面 三维曲面 双水温 目标水温 停机温差 ΔTW_HP_OFF 电加热 压机运行 解耦水箱 静音限幅 制冷 制热 热水 Hz P参数 Quiet Boost Normal ECO 二维表 区间格式 极致精简 CSV 数据导出',
     image: 'assets/compressor.svg',
     icon: 'frequency',
     color: 'blue'

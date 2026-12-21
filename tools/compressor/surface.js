@@ -28,7 +28,7 @@
       this.elevation = 0.54;
       this.zoom = 1;
       this.visible = { upper: true, lower: true, initial: true };
-      this.showBreaks = true;
+      this.showBreaks = false;
       this.width = 0;
       this.height = 0;
       this.pendingFrame = 0;
@@ -137,6 +137,7 @@
           if (tw >= 0 && tw <= TW_MAX) waterSamples.add(tw);
         }
       }
+      if (Number.isFinite(state.waterAxisOffset)) for (const tw of [-state.waterAxisOffset, 80-state.waterAxisOffset]) if(tw>0 && tw<80) waterSamples.add(tw);
       this.ys = [...waterSamples].sort((a, b) => a - b);
       this.series = [];
       this.groups = [];
@@ -181,6 +182,7 @@
       this.canvas.dataset.surfaceCount = this.series.length * types.length;
       this.canvas.dataset.initialSurfaceCount = this.hasInitial ? this.series.length : 0;
       this.canvas.dataset.initialTargetTw = this.hasInitial ? state.targetTw : '';
+      this.canvas.dataset.waterAxisOffset = state.waterAxisOffset || 0;
       this.canvas.dataset.initialHpOff = this.hasInitial ? (state.deltaTwHpOff === undefined ? 0 : state.deltaTwHpOff) : '';
       this.canvas.dataset.distinctSurfaceCount = this.groups.length;
       this.canvas.dataset.breakLineCount = this.breakLines.length;
@@ -252,7 +254,7 @@
       this.canvas.style.cursor = point ? 'crosshair' : 'grab';
       if (!point || !this.tooltip) { this.hideTooltip(); return; }
       const names = point.modes.map(mode => PALETTE[mode].label).join(' / ');
-      this.tooltip.textContent = `${names} · ${TYPE_LABELS[point.type]} ${point.result[point.type]} Hz\n环温 TA ${point.ta}℃ · 出水 ${point.tw}℃${point.type === 'initial' ? `\n目标水温 ${this.state.targetTw}℃ · ΔTW_HP_OFF ${this.state.deltaTwHpOff === undefined ? 0 : this.state.deltaTwHpOff}℃` : ''}\n单击同步到查询输入`;
+      this.tooltip.textContent = `${names} · ${TYPE_LABELS[point.type]} ${point.result[point.type]} Hz\n环温 TA ${point.ta}℃ · 板换出水 ${point.tw}℃ · 一次侧总供水 ${Number((point.tw+(this.state.waterAxisOffset||0)).toFixed(1))}℃${point.type === 'initial' ? `\n目标水温 ${this.state.targetTw}℃ · ΔTW_HP_OFF ${this.state.deltaTwHpOff === undefined ? 0 : this.state.deltaTwHpOff}℃` : ''}\n单击同步到查询输入`;
       this.tooltip.hidden = false;
       const rect = this.canvas.getBoundingClientRect();
       this.tooltip.style.left = `${Math.max(5, Math.min(this.width - this.tooltip.offsetWidth - 5, event.clientX - rect.left + 14))}px`;
@@ -326,7 +328,14 @@
         this.text(String(Math.round(hz * 10) / 10), this.project(-30, 0, hz), -9, 0, 'right');
       }
       this.text('环温 TA / ℃', this.project(7.5, 0, 0), -5, 34, 'center', '#74869b', 10);
-      this.text('出水温度 / ℃', this.project(45, 43, 0), 35, 24, 'left', '#74869b', 10);
+      this.text('板换出水 Tw_outlet / ℃', this.project(45, 43, 0), 0, 26, 'center', '#74869b', 10);
+      if(this.hasInitial) {
+        const offset = this.state.waterAxisOffset || 0;
+        const lo = Math.max(0,-offset), hi = Math.min(80,80-offset);
+        this.line(this.project(-30,lo,0),this.project(-30,hi,0),'#b9a1d8');
+        for(const water of [0,20,40,60,80]) if(water-offset>=0 && water-offset<=80) this.text(String(water),this.project(-30,water-offset,0),-12,-4,'right','#9166b1');
+        this.text('一次侧总供水 Tw / ℃',this.project(-30,(lo+hi)/2,0),-12,-22,'center','#9166b1',10);
+      }
       this.text('频率 / Hz', this.project(-30, 0, this.zMax), -5, -18, 'center', '#74869b', 10);
     }
 
@@ -338,6 +347,7 @@
         const vertices = grid.map((row, j) => row.map((hz, i) => ({ ...this.project(this.xs[i], this.ys[j], hz), ta: this.xs[i], tw: this.ys[j] })));
         for (let j = 0; j < this.ys.length - 1; j++) {
           for (let i = 0; i < this.xs.length - 1; i++) {
+            if(type === 'initial' && (this.ys[j] + (this.state.waterAxisOffset || 0) < -1e-8 || this.ys[j+1] + (this.state.waterAxisOffset || 0) > 80+1e-8)) continue;
             const points = [vertices[j][i], vertices[j][i + 1], vertices[j + 1][i + 1], vertices[j + 1][i]];
             const hz = (grid[j][i] + grid[j][i + 1] + grid[j + 1][i + 1] + grid[j + 1][i]) / 4;
             const functionMode = modes[Math.floor((this.ys[j] + this.ys[j + 1]) / 15) % modes.length];
@@ -372,6 +382,7 @@
         for (let i = 0; i < feature.points.length - 1; i++) {
           const a = feature.points[i], b = feature.points[i + 1];
           const mode = feature.modes[Math.floor((a[1] + b[1]) / 15) % feature.modes.length];
+          if(feature.kind === 'initial' && [a,b].some(p=>p[1]+(this.state.waterAxisOffset||0)<-1e-8 || p[1]+(this.state.waterAxisOffset||0)>80+1e-8)) continue;
           const start = this.project(a[0], a[1], a[2]);
           const end = this.project(b[0], b[1], b[2]);
           this.line(start, end, '#ffffffa0', 2.7);
@@ -443,6 +454,7 @@
       ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
       ctx.clearRect(0, 0, this.width, this.height);
       if (!this.groups || !this.width || !this.height) return;
+      this.canvas.dataset.rotation=this.rotation;this.canvas.dataset.elevation=this.elevation;this.canvas.dataset.zoom=this.zoom;
       this.cosR = Math.cos(this.rotation); this.sinR = Math.sin(this.rotation);
       this.cosE = Math.cos(this.elevation); this.sinE = Math.sin(this.elevation);
       // 分别适配横向与竖向显示比例，使宽屏图表充分利用空间；坐标数值不变。

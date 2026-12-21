@@ -8,7 +8,7 @@
   const FUNCTION_NAMES = { boost: 'Boost / 强力', normal: 'Normal / 常规', eco: 'ECO / 经济', quiet: 'Quiet / 静音' };
   // functionModes 为多选集合；functionMode 仅指定上方卡片当前查看的模式。
   const DEFAULT_TARGET = 40;
-  const state = { mode: 'heating', functionMode: 'normal', functionModes: ['normal'], quietLevel: -1, ta: 7, tw: 35, targetTw: DEFAULT_TARGET, deltaTwHpOff:0 };
+  const state = { mode: 'heating', functionMode: 'normal', functionModes: ['normal'], quietLevel: -1, ta: 7, tw: 35, targetTw: DEFAULT_TARGET, deltaTwHpOff:0, supplyTw:35, electricHeater:false, compressorRunning:false, decouplingTank:false };
   const modesOf = value => value.functionModes || [value.functionMode];
   const selectedModes = () => L.FUNCTIONS.filter(mode => state.functionModes.includes(mode));
   const perModeState = functionMode => ({ ...state, functionMode, quietLevel: functionMode === 'quiet' ? state.quietLevel : -1 });
@@ -147,6 +147,14 @@
       $('tw-input').value = $('tw-range').value = state.tw;
       $('target-input').value = state.targetTw;
       $('hp-off-input').value = state.deltaTwHpOff;
+      state.electricHeater = savedState.electricHeater === true;
+      state.compressorRunning = savedState.compressorRunning === true;
+      state.decouplingTank = savedState.decouplingTank === true;
+      state.supplyTw = savedState.supplyTw ?? state.tw;
+      $('supply-input').value = state.supplyTw;
+      $('electric-heater').checked = state.electricHeater;
+      $('compressor-running').checked = state.compressorRunning;
+      $('decoupling-tank').checked = state.decouplingTank;
     }
     fillParameters();
     $('save-name').value = config.name;
@@ -157,6 +165,7 @@
     const modes = value && modesOf(value);
     return value && Array.isArray(modes) && modes.length >= 1 && modes.length <= 4 && new Set(modes).size === modes.length && modes.every(mode => L.FUNCTIONS.includes(mode)) && modes.includes(value.functionMode) && L.MODES.includes(value.mode) && L.FUNCTIONS.includes(value.functionMode) &&
       Number.isFinite(value.ta) && value.ta >= -30 && value.ta <= 45 && Number.isFinite(value.tw) && value.tw >= 0 && value.tw <= 80 &&
+      (value.supplyTw === undefined || (Number.isFinite(value.supplyTw) && value.supplyTw >= 0 && value.supplyTw <= 80)) &&
       (value.targetTw === undefined || (Number.isFinite(value.targetTw) && value.targetTw >= 0 && value.targetTw <= 80)) &&
       (value.deltaTwHpOff === undefined || (Number.isFinite(value.deltaTwHpOff) && value.deltaTwHpOff >= 0 && value.deltaTwHpOff <= 20)) &&
       (modes.includes('quiet') ? [0, 1, 2].includes(value.quietLevel) : value.quietLevel === -1);
@@ -211,7 +220,26 @@
     }
   }
 
+  // 三个复选框是工况状态，禁用时同步实际参与计算的数值。
+  function syncWaterInputs() {
+    state.electricHeater = $('electric-heater').checked;
+    state.decouplingTank = $('decoupling-tank').checked;
+    state.compressorRunning = $('compressor-running').checked;
+    const independent = state.electricHeater || state.decouplingTank;
+    $('supply-input').disabled = !independent;
+    if (!independent) $('supply-input').value = $('tw-input').value;
+    $('supply-help').textContent = independent ? '手动输入一次侧总供水温度' : '与板换出水保持一致';
+    $('hp-off-input').disabled = state.compressorRunning;
+    if (state.compressorRunning) $('hp-off-input').value = 0;
+  }
+
   function readQuery() {
+    syncWaterInputs();
+    const supplyTw = $('supply-input').value.trim() === '' ? NaN : Number($('supply-input').value);
+    const badSupply = !Number.isFinite(supplyTw) || supplyTw < 0 || supplyTw > 80;
+    $('supply-input').setAttribute('aria-invalid', String(badSupply));
+    $('supply-error').hidden = !badSupply;
+    $('supply-error').textContent = badSupply ? '一次侧总供水请输入 0～80℃。' : '';
     const ta = $('ta-input').value.trim() === '' ? NaN : Number($('ta-input').value);
     const tw = $('tw-input').value.trim() === '' ? NaN : Number($('tw-input').value);
     const targetTw = $('target-input').value.trim() === '' ? NaN : Number($('target-input').value);
@@ -229,11 +257,11 @@
     $('hp-off-error').hidden = !badHpOff;
     $('hp-off-error').textContent = badHpOff ? 'ΔTW_HP_OFF 请输入 0～20℃。' : '';
     $('query-error').hidden = !badTa && !badTw;
-    $('query-error').textContent = [badTa ? '环温请输入 −30～45℃。' : '', badTw ? '出水温度请输入 0～80℃。' : ''].filter(Boolean).join(' ');
-    const deltaT = !badTw && !badTarget && !badHpOff ? L.calculateDeltaT({ mode:state.mode, tw, targetTw, deltaTwHpOff }) : null;
+    $('query-error').textContent = [badTa ? '环温请输入 −30～45℃。' : '', badTw ? '板换出水请输入 0～80℃。' : ''].filter(Boolean).join(' ');
+    const deltaT = !badTw && !badSupply && !badTarget && !badHpOff ? L.calculateDeltaT({ mode:state.mode, tw, supplyTw, targetTw, deltaTwHpOff }) : null;
     $('delta-result').textContent = deltaT === null ? '—' : Number(deltaT.toFixed(3));
     $('delta-band').textContent = deltaT === null ? '' : deltaT > 6 ? 'ΔT＞6℃' : deltaT > 4 ? '4＜ΔT≤6℃' : deltaT > 2 ? '2＜ΔT≤4℃' : 'ΔT≤2℃';
-    return { valid: !badTa && !badTw, targetValid: !badTarget, hpOffValid:!badHpOff, initialValid:!badTarget && !badHpOff, ta, tw, targetTw, deltaTwHpOff };
+    return { valid: !badTa && !badTw, targetValid: !badTarget, hpOffValid:!badHpOff, initialValid:!badTarget && !badHpOff && !badSupply, ta, tw, supplyTw, targetTw, deltaTwHpOff };
   }
 
   function update(rebuild = false) {
@@ -247,6 +275,11 @@
     const query = readQuery();
     const graphTarget = query.targetValid ? query.targetTw : null;
     const graphHpOff = query.hpOffValid ? query.deltaTwHpOff : null;
+    const axisOffset = query.initialValid && query.valid ? query.supplyTw - query.tw : null;
+    meshDirty = meshDirty || axisOffset !== state.waterAxisOffset;
+    state.waterAxisOffset = axisOffset;
+    state.supplyTw = query.supplyTw;
+    $('water-axis-note').textContent = axisOffset === null ? '水温输入待修正' : `Tw − Tw_outlet = ${Number(axisOffset.toFixed(3))}℃；对侧水温轴按该差值对齐。`;
     meshDirty = meshDirty || graphTarget !== surfaceTargetTw || graphHpOff !== surfaceHpOffDeltaTw;
     const invalid = issues.length > 0 || !query.valid;
     surface.setPickingEnabled(!issues.length);
@@ -258,7 +291,7 @@
     $('parameter-status').classList.toggle('modified', modified);
     if (issues.length) frequencyDataTable.invalidate('请修正 P 参数后查看二维频率数据表。');
     else {
-      frequencyDataTable.setData({ ...config, parameters }, { ...perModeState(state.functionMode), targetTw:graphTarget, deltaTwHpOff:graphHpOff }, quietLimits);
+      frequencyDataTable.setData({ ...config, parameters }, { ...perModeState(state.functionMode), targetTw:axisOffset === null ? null : graphTarget, deltaTwHpOff:graphHpOff }, quietLimits);
       frequencyDataTable.setPoint(query.valid ? { ta:query.ta, tw:query.tw } : null);
     }
     if (invalid) {
@@ -299,10 +332,10 @@
     $('quiet-help').textContent = !quietResult ? '仅 Quiet 模式可选择 0～2 档。' : `Quiet 当前档上限 ${quietResult.result.quietCap} Hz · 其他模式静音关闭`;
     $('water-help').textContent = state.mode === 'cooling' ? '制冷上下限不依赖水温；初始频率按温差计算。' : '输入温度或点击曲面，查询与定位双向联动。';
     $('chart-description').textContent = `${MODE_NAMES[state.mode]} · ${selectedModes().map(mode => window.FrequencySurface.palette[mode].label).join(' + ')}${quietResult ? ` · 静音 ${state.quietLevel} 档` : ''}${query.targetValid ? ` · 目标水温 ${state.targetTw}℃` : ' · 目标水温待输入'}${query.hpOffValid ? ` · 停机温差 ${state.deltaTwHpOff}℃` : ' · 停机温差待输入'}`;
-    $('point-label').textContent = `TA ${state.ta}℃ / 出水 ${state.tw}℃`;
-    $('surface-canvas').setAttribute('aria-label', `${$('chart-description').textContent}的三维频率曲面。横轴环温 −30～45℃，纵深轴出水温度 0～80℃，竖轴频率。当前 TA ${state.ta}℃、出水 ${state.tw}℃。${results.map(item => `${window.FrequencySurface.palette[item.functionMode].label} 控制上限 ${item.result.upper} Hz、下限 ${item.result.lower} Hz${item.initial ? `、初始 ${item.initial.frequency} Hz` : ''}`).join('；')}。上限暖色，下限冷色，初始频率紫色，线条标示拐点。单击曲面同步环温与水温到查询输入；拖动或方向键旋转，滚轮或加减键缩放，Home 复位。`);
+    $('point-label').textContent = `TA ${state.ta}℃ / 板换出水 ${state.tw}℃ / 一次侧总供水 ${state.supplyTw}℃`;
+    $('surface-canvas').setAttribute('aria-label', `${$('chart-description').textContent}的三维频率曲面。横轴环温 −30～45℃，纵深轴板换出水 0～80℃，竖轴频率。当前 TA ${state.ta}℃、板换出水 ${state.tw}℃。${results.map(item => `${window.FrequencySurface.palette[item.functionMode].label} 控制上限 ${item.result.upper} Hz、下限 ${item.result.lower} Hz${item.initial ? `、初始 ${item.initial.frequency} Hz` : ''}`).join('；')}。上限暖色，下限冷色，初始频率紫色，线条标示拐点。单击曲面同步环温与水温到查询输入；拖动或方向键旋转，滚轮或加减键缩放，Home 复位。`);
     renderRuleSummary(result);
-    const graphState = { ...state, targetTw:graphTarget, deltaTwHpOff:graphHpOff };
+    const graphState = { ...state, targetTw:axisOffset === null ? null : graphTarget, deltaTwHpOff:graphHpOff };
     if (meshDirty) { surface.setData(clone(config), graphState, quietLimits); surfaceTargetTw = graphTarget; surfaceHpOffDeltaTw = graphHpOff; meshDirty = false; }
     else surface.setPoint(graphState);
     if (!query.initialValid && !$('show-upper').checked && !$('show-lower').checked) {
@@ -333,7 +366,7 @@
     else if (state.functionMode === 'normal') upper = state.mode === 'heating' ? '制热 Normal：TA ≥ P264 时应用 P270 降低比例，否则沿用 Boost' : '制冷 Normal = Boost × (1 − P282 / 100)';
     else upper = `${MODE_NAMES[state.mode]} ECO 按环温分段插值`;
     if (state.functionMode === 'quiet') upper += `；Quiet 在 ECO 基础上限幅至 ${result.quietCap} Hz`;
-    const lower = state.mode === 'cooling' ? '制冷下限按环温五段计算，出水温度不参与计算' : '制热 / 热水下限 = max(环温下限 A, 出水温下限 B)';
+    const lower = state.mode === 'cooling' ? '制冷下限按环温五段计算，板换出水不参与计算' : '制热 / 热水下限 = max(环温下限 A, 板换出水下限 B)';
     $('calculation-summary').textContent = `${selectedModes().length > 1 ? `所选 ${selectedModes().length} 个功能模式同时显示；以下为 ${window.FrequencySurface.palette[state.functionMode].label} 的规则。` : ''}${upper}。${lower}。仅在最终输出时向下取整。`;
   }
 
@@ -397,7 +430,7 @@
       const title = document.createElement('strong'); title.textContent = record.name;
       const savedModes = modesOf(record.state);
       const detail = document.createElement('p'); detail.textContent = `${record.config.heatingCapacityKw} kW · ${MODE_NAMES[record.state.mode]} · ${savedModes.map(mode => window.FrequencySurface.palette[mode].label).join(' + ')}${savedModes.includes('quiet') ? ` · 静音 ${record.state.quietLevel} 档` : ''}`;
-      const point = document.createElement('p'); point.textContent = `TA ${record.state.ta}℃ / 出水 ${record.state.tw}℃${record.state.targetTw !== undefined ? ` / 目标 ${record.state.targetTw}℃` : ''}${record.state.deltaTwHpOff !== undefined ? ` / 停机温差 ${record.state.deltaTwHpOff}℃` : ''} · 28 个 P 参数`;
+      const point = document.createElement('p'); point.textContent = `TA ${record.state.ta}℃ / 板换出水 ${record.state.tw}℃${record.state.supplyTw !== undefined ? ` / 一次侧总供水 ${record.state.supplyTw}℃` : ''}${record.state.targetTw !== undefined ? ` / 目标 ${record.state.targetTw}℃` : ''}${record.state.deltaTwHpOff !== undefined ? ` / 停机温差 ${record.state.deltaTwHpOff}℃` : ''} · 28 个 P 参数`;
       const time = document.createElement('time'); time.dateTime = record.createdAt;
       time.textContent = new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' });
       restore.append(title, detail, point, time); restore.addEventListener('click', () => restoreRecord(record));
@@ -444,6 +477,17 @@
   }
 
   function bindEvents() {
+    for(const id of ['parameters','history']) {
+      const section=$(id),heading=section.firstElementChild,body=document.createElement('div');
+      body.id=id+'-body';
+      while(heading.nextSibling) body.append(heading.nextSibling);
+      section.append(body);heading.setAttribute('role','button');heading.tabIndex=0;
+      body.hidden=true;heading.setAttribute('aria-expanded','false');heading.setAttribute('aria-controls',body.id);
+      heading.classList.add('collapsible-heading');
+      const toggle=()=>{body.hidden=!body.hidden;heading.setAttribute('aria-expanded',String(!body.hidden));};
+      heading.addEventListener('click',toggle);
+      heading.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggle();}});
+    }
     let collapsed = false;
     try { collapsed = localStorage.getItem('compressor-sidebar-collapsed') === 'true'; } catch (_) { /* 使用展开状态。 */ }
     setSidebarCollapsed(collapsed);
@@ -484,6 +528,11 @@
     }
     $('target-input').addEventListener('input', () => update());
     $('hp-off-input').addEventListener('input', () => update());
+    $('supply-input').addEventListener('input', () => update());
+    for (const id of ['electric-heater','compressor-running','decoupling-tank']) $(id).addEventListener('change', () => {
+      if (id === 'compressor-running' && !$(id).checked) $('hp-off-input').value = 0;
+      update(true);
+    });
     for (const tab of document.querySelectorAll('[data-group][role=tab]')) {
       tab.addEventListener('click', () => switchParameterGroup(tab.dataset.group));
       tab.addEventListener('keydown', event => {
@@ -509,7 +558,9 @@
 
   function pickQuery(point) {
     $('ta-input').value = $('ta-range').value = point.ta;
+    const offset = Number.isFinite(state.waterAxisOffset) ? state.waterAxisOffset : 0;
     $('tw-input').value = $('tw-range').value = point.tw;
+    if (state.electricHeater || state.decouplingTank) $('supply-input').value = Number((point.tw + offset).toFixed(1));
     // 点击叠加曲面只切换当前读数，不清除已有的功能模式多选组合。
     if (state.functionModes.includes(point.functionMode)) state.functionMode = point.functionMode;
     update();

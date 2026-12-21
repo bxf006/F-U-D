@@ -13,7 +13,13 @@
       canvas.addEventListener('pointermove',e=>this.pointerMove(e));
       canvas.addEventListener('pointerup',e=>{if(this.drag&&!this.drag.moved){const p=this.nearest(e);if(p)this.onPick?.(p.dataX,p.dataY);}this.drag=null;if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId);});
       canvas.addEventListener('pointercancel',()=>{this.drag=null;});canvas.addEventListener('lostpointercapture',()=>{this.drag=null;});canvas.addEventListener('pointerleave',()=>this.hideTooltip());
-      canvas.addEventListener('wheel',e=>{e.preventDefault();this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.001),.6,1.65);this.requestDraw();},{passive:false});
+      canvas.addEventListener('wheel',e=>{
+        this.hideTooltip();
+        if(!e.ctrlKey)return;
+        e.preventDefault();
+        this.zoom=clamp(this.zoom*Math.exp(-e.deltaY*.001),.6,1.65);
+        this.requestDraw();
+      },{passive:false});
       canvas.addEventListener('keydown',e=>this.key(e));
       new ResizeObserver(()=>this.requestDraw()).observe(canvas.parentElement);
     }

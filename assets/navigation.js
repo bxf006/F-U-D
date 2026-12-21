@@ -60,6 +60,10 @@
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         setOpen(false);
         revealSection(section);
+        // 用户从菜单进入参数或历史记录时，同时展开目标面板，其他折叠项保持原状。
+        const pane = section.matches('details') ? section : section.firstElementChild;
+        if (pane?.matches('details')) pane.open = true;
+        if (pane?.matches('[role="button"][aria-controls][aria-expanded="false"]')) pane.click();
       });
       shortcuts.append(link);
     }

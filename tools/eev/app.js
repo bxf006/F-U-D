@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.3.5',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
+  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.4.3',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
   const fmt=n=>Number.isFinite(n)?(Number.isInteger(n)?String(n):Number(n.toFixed(2)).toString()):'—',signed=n=>(n>0?'+':'')+fmt(n),num=id=>$(id).value.trim()===''?NaN:Number($(id).value);
   const state={params:{...M.DEFAULTS},name:'默认参数',profiles:[],history:[],saved:null,ready:false,saving:false,storageAvailable:false,valid:true,revision:0,grid:null,minGrid:null,current:null,minCurrent:null,frequency:45,outlet:45,delta:null,water:45,ambient:7,range:M.plotRanges(),geometryKey:''};
   let previewTimer=0;
@@ -12,7 +12,8 @@
   }
   function initSidebar(){
     const button=$('sidebarToggle'),sidebar=$('sidebar'),shell=sidebar.closest('.shell');
-    const preference='eev-opening.sidebarCollapsed';
+    const preference='eev-opening.sidebarCollapsed',visual=shell.querySelector('.visual-area');
+    let sidebarScroll=0;
     function setCollapsed(collapsed){
       sidebar.hidden=collapsed;
       shell.classList.toggle('sidebar-collapsed',collapsed);
@@ -23,7 +24,16 @@
     try{collapsed=localStorage.getItem(preference)==='1';}catch{/* 禁用本地存储时默认展开。 */}
     setCollapsed(collapsed);
     button.addEventListener('click',()=>{
+      const split=window.matchMedia('(min-width:761px)').matches;
+      // 切换宽度会改变曲面高度，按当前可见卡片保持右栏的阅读位置。
+      const top=visual.getBoundingClientRect().top;
+      const anchor=split&&visual.scrollTop>0
+        ?Array.from(visual.children).find(el=>el.getBoundingClientRect().bottom>top):null;
+      const previousTop=anchor?.getBoundingClientRect().top;
+      if(split&&!sidebar.hidden)sidebarScroll=sidebar.scrollTop;
       setCollapsed(!sidebar.hidden);
+      if(split&&!sidebar.hidden)sidebar.scrollTop=sidebarScroll;
+      if(anchor)visual.scrollTop+=anchor.getBoundingClientRect().top-previousTop;
       try{localStorage.setItem(preference,sidebar.hidden?'1':'0');}catch{/* 当前页面仍可切换。 */}
     });
   }
@@ -98,15 +108,15 @@
       if(highlight)th.className='current-axis';
       row.append(th);return th;
     }
-    header(head,'频率 / 环温 TA (°C)','col');
+    header(head,'TA (℃) →\n↓ 频率 (Hz)','col');
     columns.forEach((a,c)=>{
-      const label=c===0?'＜'+M.AMBIENT_BREAKS[0]:c===columns.length-1?'≥'+a:'['+a+', '+M.AMBIENT_EDGES[c+1]+')';
+      const label=(c===0?'(-∞':'['+a)+','+(M.AMBIENT_BREAKS[c]??'+∞')+')';
       const th=header(head,label,'col',c===active?.column);
       const name=document.createElement('small');name.textContent=M.minimumBase(p,a,0).parameter.toUpperCase();th.append(name);
     });
     frequencies.forEach((f,r)=>{
       const row=body.insertRow();
-      header(row,M.FREQUENCY_LABELS[r],'row',r===active?.band);
+      header(row,'['+f+','+(frequencies[r-1]??'+∞')+')','row',r===active?.band);
       columns.forEach((a,c)=>{
         const base=M.minimumBase(p,a,f),cell=row.insertCell();
         cell.textContent=fmt(base.base45);cell.title=baseSource(base)+' = '+base.base45;
@@ -132,11 +142,11 @@
   }
   function snapshot(){return{params:Object.fromEntries(keys.map(k=>[k,num(k)])),name:$('profileName').value.trim()||'自定义参数'};}
   function previewStatus(message){const draft=snapshot(),selection=$('profileSelect').value,saved=!!(state.saved&&keys.every(k=>draft.params[k]===state.saved.params[k])&&draft.name===state.saved.name)||selection.startsWith('history:')&&state.history.some(r=>r.id===selection.slice(8)),file=selection.startsWith('config:');$('draftBadge').textContent=saved?'已保存':file?'已应用':'未保存';$('draftBadge').classList.toggle('pending',!saved&&!file);$('updateStatus').textContent=message||(file?'已应用文件配置，无需保存。':saved?'当前参数已保存，可直接查询。':'图表已自动更新，点击保存可保存当前参数。');$('updateStatus').classList.toggle('saved',saved||file);}
-  function lock(locked){$('parameterForm').querySelectorAll('input,select,button').forEach(el=>el.disabled=locked);$('historyList').querySelectorAll('button').forEach(el=>el.disabled=locked);$('updateParams').textContent=state.saving?'正在保存…':'保存';}
+  function lock(locked){$('profileSelect').disabled=locked;$('parameterForm').querySelectorAll('input,select,button').forEach(el=>el.disabled=locked);$('historyList').querySelectorAll('button').forEach(el=>el.disabled=locked);$('updateParams').textContent=state.saving?'正在保存…':'保存';}
   function fill(profile,source,message){keys.forEach(k=>$(k).value=profile.params[k]);$('profileName').value=profile.name;$('profileSelect').value=[...$('profileSelect').options].some(o=>o.value===source)?source:'custom';if(state.ready)preview(message);renderHistory();}
   function preview(message){clearTimeout(previewTimer);if(!state.ready||state.saving)return false;const draft=snapshot(),errors=M.validate(draft.params);setError('paramError',errors.join('；'));keys.forEach(k=>$(k).setAttribute('aria-invalid',String(!Number.isFinite(draft.params[k])||(k==='p343'&&(!Number.isInteger(draft.params[k])||draft.params[k]<0))||((k==='p357'||k==='p358')&&draft.params.p357<=draft.params.p358))));
     if(errors.length){state.valid=false;state.grid=state.minGrid=null;state.current=state.minCurrent=null;clearResults();setChartErrors(true);initialChart.setData(null);minimumChart.setData(null);initialData.setData(null);minimumData.setData(null);$('draftBadge').textContent='参数无效';$('draftBadge').classList.add('pending');$('updateStatus').textContent='请填写有效参数，图表会自动更新。';return false;}
-    state.valid=true;state.params={...draft.params};state.name=draft.name;state.revision++;$('activeConfigName').textContent=state.name;refresh();previewStatus(message);return true;
+    state.valid=true;state.params={...draft.params};state.name=draft.name;state.revision++;$('profileSelect').title='使用配置：'+state.name;refresh();previewStatus(message);return true;
   }
   function custom(){if($('profileSelect').value!=='custom'){$('profileSelect').value='custom';$('profileName').value='自定义参数';}clearTimeout(previewTimer);previewTimer=setTimeout(()=>preview(),90);renderHistory();}
   async function save(){if(!state.ready||state.saving)return;if(!preview()){$('parameterEditor').open=true;$('updateStatus').textContent='请修正参数后再保存。';return;}const draft=snapshot(),record={id:crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:Date.now(),...draft,appVersion:VERSION};state.saving=true;$('draftBadge').textContent='保存中';$('updateStatus').textContent='正在保存…';lock(true);let saved=false;try{await S.commit(record,{...draft,lastRecordId:record.id});storageHealthy();state.saved={...draft,lastRecordId:record.id};state.history.unshift(record);profileOptions('history:'+record.id);saved=true;}catch(error){storageError(error);}state.saving=false;$('draftBadge').textContent=saved?'已保存':'未保存';$('draftBadge').classList.toggle('pending',!saved);$('updateStatus').textContent=saved?'已保存初始开度与最小开度的全部15个P参数。':'本次保存失败，当前参数仍可计算；请点击保存重试。';$('updateStatus').classList.toggle('saved',saved);renderHistory();lock(false);}
@@ -330,7 +340,10 @@
   const minimumData=new EEVDataView({details:'minimumDataDetails',tableDetails:'minimumTableDetails',tableHint:'minimumTableToggleHint',table:'minimumDataTable',heatmap:'minimumHeatmap',tooltip:'minimumHeatTooltip',onPick:pickMinimumTable,lines:[{title:'minimumWaterSliceTitle',container:'minimumWaterSlice'},{title:'frequencySliceTitle',container:'frequencySlice'}]});
   function metricPoint(a,t){const value=M.combined(state.params,a,t,state.frequency,state.grid.linked?state.delta:null);return $('tableMetric').value==='raw'?value.initial:$('tableMetric').value==='minimum'?value.minimum:value.value;}
   function updateDataViews(){const g=state.grid;if(!g){initialData.setData(null);}else{const metric=$('tableMetric').value,values=metric==='raw'?g.rawValues:metric==='minimum'?g.minimumValues:g.values,flat=values.flat().filter(Number.isFinite),xs=M.sampledAxis(g.from,g.to,[],80,[...g.water,25,45,70]),ys=M.sampledAxis(-30,45,g.linked&&metric!=='raw'?M.AMBIENT_BREAKS:[],75,[state.params.p357,state.params.p358]),lines=[];if(state.current){lines.push({container:'waterSlice',title:`环温 ${ambientText(state.ambient)} · 进水截线`,xs,ys:xs.map(t=>metricPoint(state.ambient,t)),currentX:state.water,currentY:metricPoint(state.ambient,state.water),xMin:M.BOUNDS.waterMin,xMax:M.BOUNDS.waterMax,label:'进水',unit:'°C'},{container:'ambientSlice',title:`进水 ${fmt(state.water)}°C · 环温截线`,xs:M.stepPositions(ys,g.linked&&metric!=='raw'?M.AMBIENT_BREAKS:[]),ys:ys.map(a=>metricPoint(a,state.water)),currentX:state.ambient,currentY:metricPoint(state.ambient,state.water),xMin:-30,xMax:45,label:'环温TA',unit:'°C'});}
-      initialData.setData({key:state.geometryKey+'|'+metric,xValues:g.water,yValues:g.ambient,yLabels:g.ambient.map(a=>a+'°C'),values,min:Math.min(...flat),max:Math.max(...flat),xLabel:'进水温度',xUnit:'°C',yLabel:'环温TA',xTicks:axisTicks(M.BOUNDS.waterMin,M.BOUNDS.waterMax,10),yTicks:[-30,-15,0,15,30,45],palette:'initial',current:state.current?{x:state.water,y:state.ambient}:null,lines});$('tablePointNote').textContent=g.linked?`已按出水＝进水${signed(state.delta)}°C、频率${state.frequency}Hz联动；当前显示${$('tableMetric').selectedOptions[0].textContent}，“—”表示联动出水超出 0～80°C。`:'温差留空，橙框标出最接近当前工况的整数温度网格。';}
+      const usesInitial=metric!=='minimum',usesMinimum=g.linked&&metric!=='raw';
+      const yKnots=[...new Set([...(usesInitial?[state.params.p358,state.params.p357]:[]),...(usesMinimum?M.AMBIENT_BREAKS:[])])].sort((a,b)=>a-b);
+      const limits=usesMinimum?{minimum:g.minimumValues,raw:usesInitial?g.rawValues:null,floor:state.params.p343}:null;
+      initialData.setData({xKnots:usesInitial?[25,45,70]:[],yKnots,limits,key:state.geometryKey+'|'+metric,xValues:g.water,yValues:g.ambient,yLabels:g.ambient.map(a=>a+'°C'),values,min:Math.min(...flat),max:Math.max(...flat),xLabel:'进水温度',xUnit:'°C',yLabel:'环温TA',xTicks:axisTicks(M.BOUNDS.waterMin,M.BOUNDS.waterMax,10),yTicks:[-30,-15,0,15,30,45],palette:'initial',current:state.current?{x:state.water,y:state.ambient}:null,lines});$('tablePointNote').textContent=g.linked?`已按出水＝进水${signed(state.delta)}°C、频率${state.frequency}Hz联动；当前显示${$('tableMetric').selectedOptions[0].textContent}，“—”表示联动出水超出 0～80°C。`:'温差留空，橙框定位到最接近当前工况的整数温度所在行列。';}
     const metric=$('minimumMetric').value,comparison=metric==='comparison';
     $('minimumHeatmap').parentElement.classList.toggle('full-grid',!comparison);
     $('exportMinimumCsv').disabled=comparison?!state.minGrid:!state.layers;
@@ -338,7 +351,7 @@
     $('minimumGridAmbient').textContent='环温 TA '+ambientText(state.ambient);
     $('minimumTableNote').textContent='当前环温下的四档对比。点击单元格可选择出水温度和频率档。';
     const mg=state.minGrid;if(!mg){minimumData.setData(null);return;}const r=mg.range,xs=M.sampledAxis(r.outletMin,r.outletMax,[],120),fs=M.sampledAxis(0,r.frequencyMax,M.FREQUENCY_BREAKS,24),lines=[];if(state.minCurrent)lines.push({container:'minimumWaterSlice',title:`频率 ${state.frequency}Hz · 出水截线`,xs,ys:xs.map(t=>M.minimum(state.params,mg.ambient,t,state.frequency).value),currentX:state.outlet,currentY:state.minCurrent.value,xMin:r.outletMin,xMax:r.outletMax,label:'出水',unit:'°C',color:'#8260aa'},{container:'frequencySlice',title:`出水 ${fmt(state.outlet)}°C · 频率截线`,xs:M.stepPositions(fs,M.FREQUENCY_BREAKS),ys:fs.map(f=>M.minimum(state.params,mg.ambient,state.outlet,f).value),currentX:state.frequency,currentY:state.minCurrent.value,xMin:0,xMax:r.frequencyMax,label:'运行频率',unit:'Hz',color:'#8260aa'});
-    minimumData.setData({key:state.minimumGeometryKey,xValues:mg.water,yValues:mg.frequencies,yLabels:mg.labels,values:mg.values,min:mg.min,max:mg.max,xLabel:'出水温度',xUnit:'°C',yLabel:'运行频率',xTicks:axisTicks(r.outletMin,r.outletMax,10),yTicks:[],categorical:true,palette:'minimum',current:state.minCurrent?{x:state.outlet,y:state.frequency,row:state.minCurrent.band}:null,lines});
+    minimumData.setData({yKnots:M.FREQUENCY_BREAKS,limits:{minimum:mg.values,floor:state.params.p343},key:state.minimumGeometryKey,xValues:mg.water,yValues:mg.frequencies,yLabels:mg.labels,values:mg.values,min:mg.min,max:mg.max,xLabel:'出水温度',xUnit:'°C',yLabel:'运行频率',xTicks:axisTicks(r.outletMin,r.outletMax,10),yTicks:[],categorical:true,palette:'minimum',current:state.minCurrent?{x:state.outlet,y:state.frequency,row:state.minCurrent.band}:null,lines});
   }
   function renderBandData(band){
     const grid=state.layers;
@@ -354,7 +367,7 @@
       lines.push({container:'minimumWaterSlice',title:`环温 ${ambientText(state.ambient)} · 出水截线`,xs,ys:xs.map(x=>at(state.ambient,x)),currentX:state.outlet,currentY,xMin:range.outletMin,xMax:range.outletMax,label:'出水',unit:'°C',color},
                  {container:'frequencySlice',title:`出水 ${fmt(state.outlet)}°C · 环温截线`,xs:M.stepPositions(ys,M.AMBIENT_BREAKS),ys:ys.map(y=>at(y,state.outlet)),currentX:state.ambient,currentY,xMin:-30,xMax:45,label:'环温 TA',unit:'°C',color});
     }
-    minimumData.setData({key:state.layerKey+'|band='+band,xValues:water,yValues:ambient,yLabels:ambient.map(a=>a+'°C'),
+    minimumData.setData({yKnots:M.AMBIENT_BREAKS,limits:{minimum:b.values,floor:state.params.p343},key:state.layerKey+'|band='+band,xValues:water,yValues:ambient,yLabels:ambient.map(a=>a+'°C'),
       values:b.values,min:b.min,max:b.max,xLabel:'出水温度',xUnit:'°C',yLabel:'环温 TA',
       xTicks:axisTicks(range.outletMin,range.outletMax,10),
       yTicks:[-30,-15,0,15,30,45],palette:'minimum',current:hasPoint?{x:state.outlet,y:state.ambient}:null,lines});
@@ -387,5 +400,6 @@
   document.querySelectorAll('[data-chart][data-view]').forEach(button=>button.addEventListener('click',()=>(button.dataset.chart==='initial'?initialChart:minimumChart).setView(button.dataset.view)));
   $('resetView').addEventListener('click',()=>initialChart.setView('perspective'));$('resetMinimumView').addEventListener('click',()=>minimumChart.setView('perspective'));
   $('tableMetric').addEventListener('change',updateDataViews);$('scrollToCell').addEventListener('click',()=>initialData.scrollToPoint());
+  $('scrollToMinimumCell').addEventListener('click',()=>minimumData.scrollToPoint());
   initSidebar();initBandControls();$('modeBadge').textContent=VERSION;viewButtons('initial','perspective');viewButtons('minimum','perspective');void initialize();
 })();

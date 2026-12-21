@@ -203,7 +203,55 @@
     return '\uFEFF' + ['环温TA(°C) / 进水温度Tw_inlet(°C),' + grid.water.join(','), ...grid.ambient.map((a, i) => [a, ...values[i]].join(','))].join('\r\n');
   }
   function minimumCsv(grid) {return '\uFEFF'+['环温TA='+grid.ambient+'°C · 运行频率分段 / 出水Tw_outlet(°C),'+grid.water.join(','),...grid.labels.map((label,r)=>[label,...grid.values[r]].join(','))].join('\r\n');}
-  const api = Object.freeze({DEFAULTS,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
+  // 区间是整数网格的无损分组，保留每个原始索引到可见行列的映射。
+  function tableLayout(data,compact=true) {
+    const {xValues:xs,yValues:ys,values}=data;
+    function groupAxis(axis,equal,hasData,breaks=[],frequency=false) {
+      const groups=[],index=[],min=Math.min(...axis),max=Math.max(...axis);
+      for(let start=0,end;start<axis.length;start=end+1) {
+        end=start;
+        if(compact)while(end+1<axis.length&&equal(end,end+1))end++;
+        // 环温、频率在表中从大到小排列。判断等号归属时仍然从低到高看。
+        const low=Math.min(axis[start],axis[end]),high=Math.max(axis[start],axis[end]);
+        const merged=start!==end,valid=hasData(start);
+        // 非整数分界注明原值，归到右侧首个整数网格。区间内部的分界也保留。
+        const knots=valid?breaks.filter(v=>v>=min&&Math.ceil(v)>=low&&v<=high):[];
+        if(valid&&merged&&!frequency&&low>min&&!knots.some(v=>Math.ceil(v)===low))knots.unshift(low);
+        const highEdge=merged&&!frequency&&low===min&&knots.includes(high);
+        // 包含 25℃ 或 P358 的低温平台用闭上界，不能把等号挪到下一格。
+        const closed=!frequency&&(high===max||knots.includes(high));
+        const upper=frequency?(start===0?Infinity:axis[start-1]):closed?high:high+1;
+        const representative=axis[start]===(highEdge?high:low)?start:end;
+        groups.push({start,end,low,high,upper,closed,merged,representative,knots,valid});
+        for(let i=start;i<=end;i++)index[i]=groups.length-1;
+      }
+      return {groups,index};
+    }
+    const rows=groupAxis(ys,(a,b)=>values[a].every((v,i)=>v===values[b][i]),
+      i=>values[i].some(v=>v!==null),data.yKnots,data.categorical);
+    const cols=groupAxis(xs,(a,b)=>values.every(row=>row[a]===row[b]),
+      i=>values.some(row=>row[i]!==null),data.xKnots);
+    // 限幅边界因工况而异，只标实际触及下限的格子。相等时归入未抬升侧。
+    const boundaries=new Map(),limits=data.limits;
+    if(limits){
+      const {minimum,raw,floor}=limits;
+      const raised=(i,j)=>minimum[i]?.[j]!=null&&raw[i][j]<minimum[i][j];
+      const add=(r,c,kind)=>{
+        const key=rows.index[r]*cols.groups.length+cols.index[c];
+        boundaries.set(key,(boundaries.get(key)||0)|kind);
+      };
+      for(let r=0;r<ys.length;r++)for(let c=0;c<xs.length;c++){
+        const row=minimum[r],m=row[c];
+        if(m===null)continue;
+        if(m===floor&&(!raw||raw[r][c]<=m)&&(row[c-1]>floor||row[c+1]>floor))add(r,c,1);
+        if(raw&&raw[r][c]>=m){
+          if(raised(r,c-1)||raised(r,c+1)||raised(r-1,c)||raised(r+1,c))add(r,c,2);
+        }
+      }
+    }
+    return {rows,cols,boundaries};
+  }
+  const api = Object.freeze({tableLayout,DEFAULTS,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.EEVModel = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);
