@@ -152,3 +152,51 @@
 }
 #overlaySlicesKey{color:#7139a6;white-space:nowrap}
 #overlaySlicesKey .line-swatch{border-color:currentColor;border-top-style:dashed;vertical-align:middle;margin-right:3px}
+
+/* 制热和制冷共用当前配置，切换时保留输入与图表状态。 */
+body[data-mode="cooling"] .heating-only,body[data-mode="heating"] .cooling-only{display:none!important}
+.config-card .section-heading{margin-bottom:12px}
+.config-card .section-heading h2{gap:6px}
+.config-card label{font-size:11px;color:#526f78;margin-bottom:6px}
+.mode-switch button{padding:6px 11px;font-size:12px;color:#526973;font-weight:600}
+.mode-switch button[data-mode="cooling"].active{color:#145eae}
+.mode-switch button:disabled{opacity:.55}
+@media(max-width:1100px){.mode-switch button{padding-inline:9px}}
+
+body[data-mode="cooling"] .location-card .parameter-grid{grid-template-columns:1fr}
+body[data-mode="cooling"] .location-card .result-number,body[data-mode="cooling"] .minimum-result .result-number{font-size:40px;margin-bottom:4px}
+body[data-mode="cooling"] .minimum-result{margin-top:13px}
+body[data-mode="cooling"] .result-number::after{content:" 步";font-size:13px;letter-spacing:0;color:#fffd}
+.cooling-card .chart-stats{padding-bottom:14px;gap:10px 24px}
+.cooling-card .chart-stats b{color:var(--ink);font-size:13px}
+#coolingStats #coolingOpening{color:#087d87}
+#coolingStats #coolingMinimum{color:#7450a2}
+.cooling-alert{display:flex;margin:14px 24px 0;align-items:center;justify-content:space-between;gap:12px;background:#fff7e8;color:#92580c;padding:9px 12px;border-radius:8px;font-size:12px;line-height:1.6}
+.cooling-alert[hidden],.cooling-legend span[hidden]{display:none}
+.cooling-legend{display:flex;flex-wrap:wrap;gap:8px 20px;margin:18px 26px 2px;font-size:11px;color:#536d74}
+.cooling-legend span{display:flex;align-items:center;gap:7px}
+.cooling-legend i{width:22px;border-top:3px solid var(--accent)}
+.cooling-legend span:nth-child(2) i{border-top:2px dashed #8051b3}
+.cooling-legend span:nth-child(3) i{border-top:2px dotted #b36429}
+.cooling-plot{height:clamp(275px,37vh,460px);position:relative;margin:0 10px}
+#coolingChart{display:block;width:100%;height:100%;cursor:crosshair;touch-action:pan-y}
+#coolingDetails .details-body{padding-bottom:18px}
+#coolingDetails .data-intro{margin:0}
+.cooling-scroll{width:100%;margin-top:8px}
+#coolingTable{width:100%;font-size:12px}
+#coolingTable th,#coolingTable td{padding:3px 8px;height:27px;border-bottom:1px solid #e9eff1}
+#coolingTable thead th{white-space:nowrap;font-size:11px}
+#coolingTable tbody th{background:#f7fafb}
+#coolingTable tbody td:hover{box-shadow:none}
+#coolingTable tbody tr:hover>*{background-color:#f0f8f8}
+#coolingTable tbody tr.selected>*{background:#ffefdf;color:#8a4c19}
+#coolingTable tbody tr.selected th{box-shadow:inset 3px 0 var(--orange)}
+#coolingTable tbody button{border:0;padding:2px 7px;background:transparent;font-size:12px;color:inherit}
+#coolingTable tbody td:last-child{font-weight:650;color:var(--accent)}
+@media(max-width:760px){
+  .cooling-plot{height:260px;margin-inline:1px}
+  .cooling-alert{margin-inline:14px}
+  .cooling-legend{margin-inline:16px;gap:8px 12px}
+  #coolingTable th,#coolingTable td{padding-inline:4px;font-size:10px}
+  #coolingTable tbody button{padding-inline:1px;font-size:11px}
+}

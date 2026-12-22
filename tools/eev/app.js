@@ -1,8 +1,8 @@
 (function(){
   'use strict';
-  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.5.1',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
+  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.6.0',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
   const fmt=n=>Number.isFinite(n)?(Number.isInteger(n)?String(n):Number(n.toFixed(2)).toString()):'—',signed=n=>(n>0?'+':'')+fmt(n),num=id=>$(id).value.trim()===''?NaN:Number($(id).value);
-  const state={params:{...M.DEFAULTS},name:'默认参数',profiles:[],history:[],saved:null,ready:false,saving:false,storageAvailable:false,valid:true,revision:0,grid:null,minGrid:null,current:null,minCurrent:null,frequency:45,outlet:45,delta:null,water:45,ambient:7,range:M.plotRanges(),geometryKey:''};
+  const state={mode:'heating',params:{...M.DEFAULTS},name:'默认参数',profiles:[],history:[],saved:null,ready:false,saving:false,storageAvailable:false,valid:true,revision:0,grid:null,minGrid:null,current:null,minCurrent:null,frequency:45,outlet:45,delta:null,water:45,ambient:7,range:M.plotRanges(),geometryKey:''};
   let previewTimer=0;
   const bandColors=['#136cbd','#008679','#8851bc','#c66820'];
   const bandLabels=['≥ 60 Hz','45 ≤ f < 60 Hz','30 ≤ f < 45 Hz','< 30 Hz'];
@@ -129,7 +129,7 @@
   const setError=(id,message)=>{$(id).textContent=message;$(id).hidden=!message;};
   function storageError(error){state.storageAvailable=false;setError('storageError','本地记录保存不可用：'+error.message+'。当前会话仍可计算。');}
   function storageHealthy(){state.storageAvailable=true;setError('storageError','');}
-  function normalizeProfile(raw){const params=M.normalizeParams(raw?.params);if(M.validate(params).length)return null;return{...raw,params,name:typeof raw.name==='string'&&raw.name.trim()?raw.name.trim():'自定义参数'};}
+  function normalizeProfile(raw){const params=M.normalizeParams(raw?.params,state.defaultProfile.params);if(M.validate(params).length)return null;return{...raw,params,name:typeof raw.name==='string'&&raw.name.trim()?raw.name.trim():'自定义参数'};}
   function fileProfiles(){
     try{const config=window.EEV_PARAMETER_CONFIGS;if(!config||!Array.isArray(config.profiles)||!config.profiles.length)throw new Error('未读取到有效的 p-configs.js');const ids=new Set();state.profiles=config.profiles.map((p,i)=>{const id=String(p.id||'').trim(),name=String(p.name||'').trim().slice(0,80),params=M.normalizeParams(p.params);if(!id||ids.has(id)||!name)throw new Error(`第${i+1}项需要名称和唯一id`);ids.add(id);const errors=M.validate(params);if(errors.length)throw new Error(name+'：'+errors.join('；'));return{id,name,params};});return state.profiles.find(p=>p.id===config.defaultId)||state.profiles[0];}
     catch(error){state.profiles=[{id:'default',name:'默认参数',params:{...M.DEFAULTS}}];setError('configError',error.message+'。当前使用内置默认参数，检查配置后刷新。');return state.profiles[0];}
@@ -138,31 +138,81 @@
   function date(value){return new Date(value).toLocaleString('zh-CN',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});}
   function profileOptions(selected=$('profileSelect').value){const select=$('profileSelect');select.replaceChildren();const files=document.createElement('optgroup');files.label='配置文件';state.profiles.forEach(p=>files.append(option('config:'+p.id,p.name)));select.append(files,option('custom','自定义参数'));if(state.history.length){const group=document.createElement('optgroup');group.label='已保存历史';state.history.forEach(r=>group.append(option('history:'+r.id,r.name+' · '+date(r.createdAt))));select.append(group);}select.value=[...select.options].some(o=>o.value===selected)?selected:'custom';}
   function renderHistory(){const list=$('historyList');list.replaceChildren();$('historyCount').textContent=state.history.length+' 条';if(!state.history.length){const empty=document.createElement('p');empty.className='history-empty';empty.textContent='尚无记录，点击保存后会显示在这里。';list.append(empty);return;}
-    for(const record of state.history){const item=document.createElement('div');item.className='history-item';item.classList.toggle('selected',$('profileSelect').value==='history:'+record.id);const load=document.createElement('button');load.type='button';load.className='history-load';load.dataset.historyLoad=record.id;load.disabled=state.saving;const title=document.createElement('b');title.textContent=record.name;const time=document.createElement('time');time.textContent=date(record.createdAt);time.dateTime=new Date(record.createdAt).toISOString();const values=document.createElement('span');values.className='history-values';for(const key of keys){const value=document.createElement('span');value.textContent=key.toUpperCase()+' '+fmt(record.params[key]);values.append(value);}load.append(title,time,values);const remove=document.createElement('button');remove.type='button';remove.className='history-delete';remove.dataset.historyDelete=record.id;remove.textContent='删除';remove.disabled=state.saving;remove.setAttribute('aria-label','删除历史记录：'+record.name);item.append(load,remove);list.append(item);}
+    for(const record of state.history){const item=document.createElement('div');item.className='history-item';item.classList.toggle('selected',$('profileSelect').value==='history:'+record.id);const load=document.createElement('button');load.type='button';load.className='history-load';load.dataset.historyLoad=record.id;load.disabled=state.saving;const title=document.createElement('b');title.textContent=record.name;const time=document.createElement('time');time.textContent=date(record.createdAt);time.dateTime=new Date(record.createdAt).toISOString();const values=document.createElement('span');values.className='history-values';for(const key of (state.mode==='cooling'?M.COOLING_KEYS:M.HEATING_KEYS)){const value=document.createElement('span');value.textContent=key.toUpperCase()+' '+fmt(record.params[key]);values.append(value);}load.append(title,time,values);const remove=document.createElement('button');remove.type='button';remove.className='history-delete';remove.dataset.historyDelete=record.id;remove.textContent='删除';remove.disabled=state.saving;remove.setAttribute('aria-label','删除历史记录：'+record.name);item.append(load,remove);list.append(item);}
   }
-  function snapshot(){return{params:Object.fromEntries(keys.map(k=>[k,num(k)])),name:$('profileName').value.trim()||'自定义参数'};}
+  function snapshot(){return{params:Object.fromEntries(keys.map(k=>[k,M.COOLING_KEYS.includes(k)&&$(k).value===''&&!$(k).validity.badInput?null:num(k)])),name:$('profileName').value.trim()||'自定义参数'};}
   function previewStatus(message){const draft=snapshot(),selection=$('profileSelect').value,saved=!!(state.saved&&keys.every(k=>draft.params[k]===state.saved.params[k])&&draft.name===state.saved.name)||selection.startsWith('history:')&&state.history.some(r=>r.id===selection.slice(8)),file=selection.startsWith('config:');$('draftBadge').textContent=saved?'已保存':file?'已应用':'未保存';$('draftBadge').classList.toggle('pending',!saved&&!file);$('updateStatus').textContent=message||(file?'已应用文件配置，无需保存。':saved?'当前参数已保存，可直接查询。':'图表已自动更新，点击保存可保存当前参数。');$('updateStatus').classList.toggle('saved',saved||file);}
-  function lock(locked){$('profileSelect').disabled=locked;$('parameterForm').querySelectorAll('input,select,button').forEach(el=>el.disabled=locked);$('historyList').querySelectorAll('button').forEach(el=>el.disabled=locked);$('updateParams').textContent=state.saving?'正在保存…':'保存';}
+  function lock(locked){$('profileSelect').disabled=locked;document.querySelectorAll('.mode-switch button').forEach(b=>b.disabled=locked);$('parameterForm').querySelectorAll('input,select,button').forEach(el=>el.disabled=locked);$('historyList').querySelectorAll('button').forEach(el=>el.disabled=locked);$('updateParams').textContent=state.saving?'正在保存…':'保存';}
   function fill(profile,source,message){keys.forEach(k=>$(k).value=profile.params[k]);$('profileName').value=profile.name;$('profileSelect').value=[...$('profileSelect').options].some(o=>o.value===source)?source:'custom';if(state.ready)preview(message);renderHistory();}
-  function preview(message){clearTimeout(previewTimer);if(!state.ready||state.saving)return false;const draft=snapshot(),errors=M.validate(draft.params);setError('paramError',errors.join('；'));keys.forEach(k=>$(k).setAttribute('aria-invalid',String(!Number.isFinite(draft.params[k])||(k==='p343'&&(!Number.isInteger(draft.params[k])||draft.params[k]<0))||((k==='p357'||k==='p358')&&draft.params.p357<=draft.params.p358))));
-    if(errors.length){state.valid=false;state.grid=state.minGrid=null;state.current=state.minCurrent=null;clearResults();setChartErrors(true);initialChart.setData(null);minimumChart.setData(null);initialData.setData(null);minimumData.setData(null);$('draftBadge').textContent='参数无效';$('draftBadge').classList.add('pending');$('updateStatus').textContent='请填写有效参数，图表会自动更新。';return false;}
+  function preview(message){clearTimeout(previewTimer);if(!state.ready||state.saving)return false;const draft=snapshot(),errors=M.validate(draft.params,state.mode);setError('paramError',errors.join('；'));keys.forEach(k=>$(k).setAttribute('aria-invalid',String(M.COOLING_KEYS.includes(k)?draft.params[k]!==null&&(!Number.isInteger(draft.params[k])||draft.params[k]<0):!Number.isFinite(draft.params[k])||(k==='p343'&&(!Number.isInteger(draft.params[k])||draft.params[k]<0))||((k==='p357'||k==='p358')&&draft.params.p357<=draft.params.p358))));
+    if(errors.length){state.valid=false;state.grid=state.minGrid=null;state.current=state.minCurrent=null;clearResults();if(state.mode==='cooling')coolingView.update(draft.params,num('ambient'),false);setChartErrors(true);initialChart.setData(null);minimumChart.setData(null);initialData.setData(null);minimumData.setData(null);$('draftBadge').textContent='参数无效';$('draftBadge').classList.add('pending');$('updateStatus').textContent='请填写有效参数，图表会自动更新。';return false;}
     state.valid=true;state.params={...draft.params};state.name=draft.name;state.revision++;$('profileSelect').title='使用配置：'+state.name;refresh();previewStatus(message);return true;
   }
   function custom(){if($('profileSelect').value!=='custom'){$('profileSelect').value='custom';$('profileName').value='自定义参数';}clearTimeout(previewTimer);previewTimer=setTimeout(()=>preview(),90);renderHistory();}
-  async function save(){if(!state.ready||state.saving)return;if(!preview()){$('parameterEditor').open=true;$('updateStatus').textContent='请修正参数后再保存。';return;}const draft=snapshot(),record={id:crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:Date.now(),...draft,appVersion:VERSION};state.saving=true;$('draftBadge').textContent='保存中';$('updateStatus').textContent='正在保存…';lock(true);let saved=false;try{await S.commit(record,{...draft,lastRecordId:record.id});storageHealthy();state.saved={...draft,lastRecordId:record.id};state.history.unshift(record);profileOptions('history:'+record.id);saved=true;}catch(error){storageError(error);}state.saving=false;$('draftBadge').textContent=saved?'已保存':'未保存';$('draftBadge').classList.toggle('pending',!saved);$('updateStatus').textContent=saved?'已保存初始开度与最小开度的全部15个P参数。':'本次保存失败，当前参数仍可计算；请点击保存重试。';$('updateStatus').classList.toggle('saved',saved);renderHistory();lock(false);}
+  async function save(){if(!state.ready||state.saving)return;if(!preview()){$('parameterEditor').open=true;$('updateStatus').textContent='请修正参数后再保存。';return;}const draft=snapshot();
+    const allErrors=M.validate(draft.params);
+    if(allErrors.length){
+      const other=state.mode==='heating'?'制冷':'制热';
+      setError('paramError','请切换到'+other+'模式并修正后保存。'+allErrors.join('；'));
+      $('updateStatus').textContent='两种模式的参数会一起保存。';return;
+    }
+    const record={id:crypto.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2),createdAt:Date.now(),...draft,appVersion:VERSION};state.saving=true;$('draftBadge').textContent='保存中';$('updateStatus').textContent='正在保存…';lock(true);let saved=false;try{await S.commit(record,{...draft,lastRecordId:record.id});storageHealthy();state.saved={...draft,lastRecordId:record.id};state.history.unshift(record);profileOptions('history:'+record.id);saved=true;}catch(error){storageError(error);}state.saving=false;$('draftBadge').textContent=saved?'已保存':'未保存';$('draftBadge').classList.toggle('pending',!saved);$('updateStatus').textContent=saved?'已保存制热和制冷的 20 个 P 参数。':'本次保存失败，当前参数仍可计算；请点击保存重试。';$('updateStatus').classList.toggle('saved',saved);renderHistory();lock(false);}
   function loadHistory(id){if(state.saving)return;const record=state.history.find(r=>r.id===id);if(record){fill(record,'history:'+id,'已应用历史参数，无需重复保存。');$('parameterEditor').open=true;}}
   async function removeHistory(id){if(state.saving)return;try{await S.deleteHistory(id);storageHealthy();state.history=state.history.filter(r=>r.id!==id);profileOptions();renderHistory();$('updateStatus').textContent='历史记录已删除。';}catch(error){storageError(error);}}
-  async function initialize(){lock(true);const fallback=fileProfiles();let active=null,position=null,legacy=null;try{await S.open();storageHealthy();const [saved,location,history]=await Promise.all([S.read('state','active'),S.read('state','location'),S.listHistory()]);active=normalizeProfile(saved);position=location;state.history=history.map(normalizeProfile).filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.createdAt)&&!Number.isNaN(new Date(r.createdAt).getTime()));if(!active){try{const old=JSON.parse(localStorage.getItem('eev-opening-v2')||localStorage.getItem('eev-opening-v1'));if(old)legacy=normalizeProfile({...old,name:'上次使用参数'});}catch(_){}}}catch(error){storageError(error);}state.saved=active;const chosen=active||legacy||fallback,selected=active?.lastRecordId&&state.history.some(r=>r.id===active.lastRecordId)?'history:'+active.lastRecordId:chosen===fallback?'config:'+fallback.id:'custom';profileOptions(selected);fill(chosen,selected);const pos=position||legacy;
+  async function initialize(){lock(true);const fallback=state.defaultProfile=fileProfiles();let active=null,position=null,legacy=null;try{await S.open();storageHealthy();const [saved,location,history]=await Promise.all([S.read('state','active'),S.read('state','location'),S.listHistory()]);active=normalizeProfile(saved);position=location;state.history=history.map(normalizeProfile).filter(r=>r&&typeof r.id==='string'&&Number.isFinite(r.createdAt)&&!Number.isNaN(new Date(r.createdAt).getTime()));if(!active){try{const old=JSON.parse(localStorage.getItem('eev-opening-v2')||localStorage.getItem('eev-opening-v1'));if(old)legacy=normalizeProfile({...old,name:'上次使用参数'});}catch(_){}}}catch(error){storageError(error);}state.saved=active;const chosen=active||legacy||fallback,selected=active?.lastRecordId&&state.history.some(r=>r.id===active.lastRecordId)?'history:'+active.lastRecordId:chosen===fallback?'config:'+fallback.id:'custom';profileOptions(selected);fill(chosen,selected);const pos=position||legacy;
     if(Number.isFinite(pos?.ambient)&&pos.ambient>=-30&&pos.ambient<=45)$('ambient').value=pos.ambient;
     if(M.validWater(pos?.water))$('water').value=pos.water;
     if(Number.isFinite(pos?.frequency)&&pos.frequency>=0)$('frequency').value=pos.frequency;
     if(M.validWater(pos?.outlet))$('outlet').value=pos.outlet;
     if(Number.isFinite(pos?.delta)&&M.validWater(pos?.water)&&Math.abs(pos.delta)<=80&&M.validWater(M.shiftWater(pos.water,pos.delta)))$('delta').value=pos.delta;
+    try{
+      const last=localStorage.getItem('eev-opening.coolingTA');
+      if(last!==null&&Number.isFinite(Number(last)))state.coolingTA=last;
+      if(localStorage.getItem('eev-opening.mode')==='cooling')setMode('cooling');
+    }catch{/* 关闭本地存储时仍可切换模式。 */}
     state.ready=true;lock(false);preview();renderHistory();document.body.dataset.ready='true';
   }
 
   function clearResults(){$('overlaySlicesKey').hidden=true;state.layers=null;renderBandLegend();updateBaseTable();$('minimumBand').textContent='';$('minimumLimited').textContent='—';$('minimumFloor').textContent='—';$('minimumPlotError').textContent=$('plotError').textContent='请先修正参数';for(const id of ['openingValue','rawOpeningValue','linkedMinimumValue','baseValue','correctionValue','minimumValue','minimumBase','outletCorrection'])$(id).textContent='—';$('pointCaption').textContent=$('minimumCaption').textContent='请填写有效参数和工况';}
   function setChartErrors(bad){$('plotError').hidden=$('minimumPlotError').hidden=!bad;for(const id of ['exportPng','exportMinimumPng','exportCsv','exportMinimumCsv'])$(id).disabled=bad;}
+  const coolingView=new EEVCoolingView({
+    download,downloadText,
+    onPick:ta=>{$('ambient').value=ta;refresh();},
+    onEdit:key=>{
+      const sidebar=$('sidebar');
+      if(sidebar.hidden)$('sidebarToggle').click();
+      $('parameterEditor').open=true;
+      $(key).focus({preventScroll:true});$(key).scrollIntoView({block:'center'});
+    }
+  });
+  function setMode(mode){
+    if(mode===state.mode||state.saving)return;
+    const cooling=mode==='cooling',ambient=$('ambient');
+    // 两种模式仅共享参数方案，保留各自最后输入的工况。
+    if(cooling){
+      state.heatingTA=ambient.value;
+      ambient.removeAttribute('min');ambient.removeAttribute('max');
+      ambient.value=state.coolingTA??ambient.value;
+    }else{
+      state.coolingTA=ambient.value;
+      ambient.min=M.BOUNDS.ambientMin;ambient.max=M.BOUNDS.ambientMax;
+      ambient.value=state.heatingTA;
+    }
+    state.mode=document.body.dataset.mode=mode;
+    $('modeTitle').textContent=cooling?'制冷开度计算':'制热开度计算';
+    for(const button of document.querySelectorAll('.mode-switch button')){
+      const active=button.dataset.mode===mode;
+      button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
+    }
+    $('pointError').hidden=true;
+    document.querySelector('.visual-area').scrollTop=0;
+    if(!state.ready)return;
+    try{localStorage.setItem('eev-opening.mode',mode);}catch{}
+    preview();renderHistory();
+  }
+  for(const button of document.querySelectorAll('.mode-switch button')){
+    button.addEventListener('click',()=>setMode(button.dataset.mode));
+  }
   function query(){const deltaInput=$('delta'),blank=deltaInput.value.trim()===''&&!deltaInput.validity.badInput,delta=blank?null:num('delta'),water=num('water'),frequency=num('frequency'),ambient=num('ambient');const linked=!blank;
     $('outlet').readOnly=linked;$('outlet').classList.toggle('derived-value',linked);
     const deltaValid=blank||(Number.isFinite(delta)&&Math.abs(delta)<=80);
@@ -174,7 +224,17 @@
     }
     return{delta,water,ambient,frequency,outlet,linked,linkError,ambientValid:Number.isFinite(ambient)&&ambient>=M.BOUNDS.ambientMin&&ambient<=M.BOUNDS.ambientMax,deltaValid,frequencyValid:Number.isFinite(frequency)&&frequency>=0};
   }
-  function refresh(){if(!state.ready||!state.valid)return;const q=query();Object.assign(state,q);let initialError='',minimumError='';state.current=state.minCurrent=null;
+  function refresh(){
+    if(!state.ready||!state.valid)return;
+    if(state.mode==='cooling'){
+      const ta=num('ambient');
+      setError('pointError',Number.isFinite(ta)?'':'请输入环温 TA');
+      $('ambient').setAttribute('aria-invalid',String(!Number.isFinite(ta)));
+      coolingView.update(state.params,ta,true);
+      if(Number.isFinite(ta))try{localStorage.setItem('eev-opening.coolingTA',String(ta));}catch{}
+      return;
+    }
+    const q=query();Object.assign(state,q);let initialError='',minimumError='';state.current=state.minCurrent=null;
     try{if(q.linkError)throw new Error(q.linkError);if(!q.ambientValid)throw new Error('请在上方输入 −30～45°C 范围内的环温 TA');state.minCurrent=M.minimum(state.params,q.ambient,q.outlet,q.frequency);}catch(error){minimumError=error.message;}
     try{if(!q.deltaValid)throw new Error('温差须在 −80～80°C 之间，留空可取消联动');state.current=M.combined(state.params,q.ambient,q.water,q.frequency,q.delta);}catch(error){initialError=error.message;}
     setError('minimumPickError','');setError('pointError',initialError);setError('minimumError',minimumError);$('ambient').setAttribute('aria-invalid',String(!q.ambientValid));$('water').setAttribute('aria-invalid',String(!M.validWater(q.water)));$('frequency').setAttribute('aria-invalid',String(!q.frequencyValid));$('delta').setAttribute('aria-invalid',String(!q.deltaValid));
@@ -411,7 +471,7 @@
     download(minimumChart.exportPng('最小开度 · '+VERSION,notes),'最小开度曲面_环温与出水_'+label.replaceAll('<','＜')+'.png');
   });
   keys.forEach(k=>$(k).addEventListener('input',custom));$('profileName').addEventListener('input',()=>{$('profileSelect').value='custom';preview();renderHistory();});$('parameterForm').addEventListener('submit',e=>{e.preventDefault();void save();});
-  $('profileSelect').addEventListener('change',()=>{const value=$('profileSelect').value;if(value.startsWith('config:')){const p=state.profiles.find(r=>r.id===value.slice(7));if(p)fill(p,value,'已应用文件配置，无需保存。');}else if(value.startsWith('history:'))loadHistory(value.slice(8));else{$('profileName').value='自定义参数';$('parameterEditor').open=true;preview('修改参数后两图自动更新，点击保存可保存参数。');renderHistory();}});
+  $('profileSelect').addEventListener('change',()=>{const value=$('profileSelect').value;if(value.startsWith('config:')){const p=state.profiles.find(r=>r.id===value.slice(7));if(p)fill(p,value,'已应用文件配置，无需保存。');}else if(value.startsWith('history:'))loadHistory(value.slice(8));else{$('profileName').value='自定义参数';$('parameterEditor').open=true;preview('修改参数后图表自动更新，点击保存可保存参数。');renderHistory();}});
   $('historyList').addEventListener('click',e=>{const remove=e.target.closest('[data-history-delete]');if(remove){void removeHistory(remove.dataset.historyDelete);return;}const load=e.target.closest('[data-history-load]');if(load)loadHistory(load.dataset.historyLoad);});
   $('resetParams').addEventListener('click',()=>{const match=state.profiles.find(p=>keys.every(k=>p.params[k]===M.DEFAULTS[k]));fill({name:'默认参数',params:{...M.DEFAULTS}},match?'config:'+match.id:'custom','已应用全部默认参数。');});
   ['ambient','water','delta','frequency','outlet'].forEach(id=>$(id).addEventListener('input',refresh));
@@ -420,5 +480,5 @@
   $('resetView').addEventListener('click',()=>initialChart.setView('perspective'));$('resetMinimumView').addEventListener('click',()=>minimumChart.setView('perspective'));
   $('tableMetric').addEventListener('change',updateDataViews);$('scrollToCell').addEventListener('click',()=>initialData.scrollToPoint());
   $('scrollToMinimumCell').addEventListener('click',()=>minimumData.scrollToPoint());
-  initSidebar();initBandControls();$('modeBadge').textContent=VERSION;viewButtons('initial','perspective');viewButtons('minimum','perspective');void initialize();
+  initSidebar();initBandControls();$('modeBadge').textContent=$('coolingVersion').textContent=VERSION;viewButtons('initial','perspective');viewButtons('minimum','perspective');void initialize();
 })();

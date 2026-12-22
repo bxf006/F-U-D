@@ -5,7 +5,16 @@
   const MINIMUM_DEFAULTS = Object.freeze({p343: 65, p344: 70, p345: 70, p346: 70, p347: 70, p348: 70, p349: 70, p350: 8, p351: 1});
   const INITIAL_KEYS = Object.freeze(Object.keys(INITIAL_DEFAULTS));
   const MINIMUM_KEYS = Object.freeze(Object.keys(MINIMUM_DEFAULTS));
-  const DEFAULTS = Object.freeze({...INITIAL_DEFAULTS, ...MINIMUM_DEFAULTS});
+  const COOLING_DEFAULTS = Object.freeze({p352:null, p353:null, p354:null, p355:null, p356:null});
+  const COOLING_KEYS = Object.freeze(Object.keys(COOLING_DEFAULTS));
+  const HEATING_KEYS = Object.freeze([...INITIAL_KEYS,...MINIMUM_KEYS]);
+  const DEFAULTS = Object.freeze({...INITIAL_DEFAULTS, ...MINIMUM_DEFAULTS, ...COOLING_DEFAULTS});
+  const COOLING_BANDS = Object.freeze([
+    {min:30,max:Infinity,parameter:'p353',label:'[30,+∞)'},
+    {min:20,max:30,parameter:'p354',label:'[20,30)'},
+    {min:10,max:20,parameter:'p355',label:'[10,20)'},
+    {min:-Infinity,max:10,parameter:'p356',label:'(−∞,10)'}
+  ].map(Object.freeze));
   const BOUNDS = Object.freeze({ambientMin: -30, ambientMax: 45, waterMin: 0, waterMax: 80, outletMin: 0, outletMax: 80, frequencyMax: 120});
   const AMBIENT_BREAKS = Object.freeze([-10, -5, 0, 5, 10]);
   const AMBIENT_EDGES = Object.freeze([BOUNDS.ambientMin, ...AMBIENT_BREAKS, BOUNDS.ambientMax]);
@@ -14,25 +23,40 @@
   const MINIMUM_PARAMETERS = Object.freeze(['p349','p348','p347','p346','p345','p344']);
   const BAND_FREQUENCIES = Object.freeze([60,45,30,0]);
   const FREQUENCY_LABELS = Object.freeze(['频率 ≥60 Hz','45≤频率<60 Hz','30≤频率<45 Hz','频率 <30 Hz']);
-  function normalizeParams(input) {
+  function normalizeParams(input, fallback=DEFAULTS) {
     const source = input || {};
     return Object.fromEntries(Object.keys(DEFAULTS).map(key => {
       const value = Object.prototype.hasOwnProperty.call(source, key) ? source[key] : source[key.toUpperCase()];
-      return [key, value === undefined && MINIMUM_KEYS.includes(key) ? DEFAULTS[key] : value];
+      return [key, value === undefined && !INITIAL_KEYS.includes(key) ? (COOLING_KEYS.includes(key)?fallback[key]:DEFAULTS[key]) : value];
     }));
   }
   function floorSteps(value) {
     const nearest = Math.round(value);
     return Math.abs(value - nearest) <= Number.EPSILON * Math.max(1, Math.abs(value)) * 4 ? nearest : Math.floor(value);
   }
-  function validate(p) {
+  function validate(p,mode='all') {
     const errors = [];
-    for (const key of Object.keys(DEFAULTS)) if (!Number.isFinite(p[key])) errors.push(`${key.toUpperCase()} 需要填写有效数值`);
+    if(mode!=='heating'){
+      for(const key of COOLING_KEYS){
+        if(p[key]===null)continue;
+        if(!Number.isInteger(p[key])||p[key]<0)errors.push(key.toUpperCase()+' 需要非负整数');
+      }
+    }
+    if(mode==='cooling')return errors;
+    for (const key of HEATING_KEYS) if (!Number.isFinite(p[key])) errors.push(`${key.toUpperCase()} 需要填写有效数值`);
     if (Number.isFinite(p.p357) && Number.isFinite(p.p358) && p.p357 <= p.p358) errors.push('P357 必须大于 P358，才能形成环温插值区间');
     if (p.p359 < 0 || p.p360 < 0) errors.push('P359、P360 的基准开度不能小于 0');
     if (!Number.isInteger(p.p343) || p.p343 < 0) errors.push('P343 最小开度下限需要非负整数');
     if (['p344','p345','p346','p347','p348','p349'].some(k => p[k] < 0)) errors.push('P344～P349 的基础最小开度不能小于 0');
     return errors;
+  }
+  function coolingPoint(p, temperature) {
+    if(!Number.isFinite(temperature))throw new Error('请输入有效温度');
+    const band=COOLING_BANDS.find(b=>temperature>=b.min);
+    const initial=p[band.parameter],minimum=p.p352;
+    const ready=Number.isFinite(initial)&&Number.isFinite(minimum);
+    const value=ready?Math.max(initial,minimum):null;
+    return {temperature,band,initial,minimum,value,raised:ready&&minimum>initial};
   }
   function baseOpening(p, ambient) {
     if (ambient < p.p358) return p.p360;
@@ -103,7 +127,7 @@
     return {...initial, initial: initial.value, minimum: min.value, minimumDetail: min, outlet, value: Math.max(initial.value, min.value), linked: true, raised: min.value > initial.value};
   }
   function makeGrid(p, options = {}) {
-    const errors = validate(p);
+    const errors = validate(p,'heating');
     if (errors.length) throw new Error(errors.join('；'));
     const water = sampledAxis(BOUNDS.waterMin,BOUNDS.waterMax);
     const ambient = Array.from({length: 76}, (_, i) => 45 - i);
@@ -158,7 +182,7 @@
     return segments;
   }
   function makeMinimumSurfaces(p,range=plotRanges()){
-    const errors=validate(p);
+    const errors=validate(p,'heating');
     if(errors.length)throw new Error(errors.join('；'));
     range={...range,outletMin:BOUNDS.outletMin,outletMax:BOUNDS.outletMax};
     const water=sampledAxis(range.outletMin,range.outletMax);
@@ -184,7 +208,7 @@
     return '\uFEFF'+[heading,...grid.ambient.map((a,r)=>[a,...surface.values[r]].join(','))].join('\r\n');
   }
   function makeMinimumGrid(p, ambient, range = plotRanges()) {
-    const errors=validate(p);if(errors.length)throw new Error(errors.join('；'));
+    const errors=validate(p,'heating');if(errors.length)throw new Error(errors.join('；'));
     range={...range,outletMin:BOUNDS.outletMin,outletMax:BOUNDS.outletMax};
     const water=sampledAxis(range.outletMin,range.outletMax);
     const frequencies=BAND_FREQUENCIES;
@@ -276,7 +300,7 @@
     }
     return {grid,count};
   }
-  const api = Object.freeze({tableLayout,mergeTableCells,DEFAULTS,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
+  const api = Object.freeze({tableLayout,mergeTableCells,DEFAULTS,HEATING_KEYS,COOLING_KEYS,COOLING_BANDS,coolingPoint,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.EEVModel = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

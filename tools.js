@@ -4,9 +4,9 @@ window.toolCatalog = [
   {
     name: '电子膨胀阀初始开度',
     path: 'tools/eev/index.html',
-    description: '计算初始开度与最小开度，查看进出水温差对开度的影响。',
-    tags: ['温差联动', '三维曲面', '数据导出'],
-    keywords: 'EEV 电子膨胀阀 制热 最小开度 热力图 开度查询 阶梯曲面 二维表 精简 区间 逐度 叠加截线 拐点 CSV P参数调试',
+    description: '查询制热、制冷时的初始开度和最小开度，查看制热曲面与制冷分段表。',
+    tags: ['制热与制冷', '温差联动', '数据导出'],
+    keywords: 'EEV 电子膨胀阀 最小开度 热力图 开度查询 三维曲面 阶梯曲面 阶梯图 环温分段 二维表 精简 区间 逐度 叠加截线 拐点 CSV P参数调试 P352 P353 P354 P355 P356',
     image: 'assets/valve.svg',
     icon: 'valve',
     color: 'teal'

@@ -8,7 +8,7 @@
   <script defer src="../../tools.js"></script>
   <script defer src="../../assets/navigation.js"></script>
 </head>
-<body><main class="shell">
+<body data-mode="heating"><main class="shell">
   <header class="page-header">
     <button id="sidebarToggle" class="outline-button sidebar-toggle" type="button" aria-controls="sidebar" aria-expanded="true">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -16,56 +16,74 @@
       </svg>
       <span>收起侧栏</span>
     </button>
-    <p>两图共用环温 TA。输入进出水温差，叠加最小开度并修正初始开度。</p>
+    <p class="heating-only">两图共用环温 TA。输入进出水温差，叠加最小开度并修正初始开度。</p>
+    <p id="coolingHint" class="cooling-only">按环温 TA 选择制冷初始开度，主阀最小开度为 P352。</p>
     <div class="page-title">
-      <div class="eyebrow"><span class="brand-symbol">∿</span> EEV LAB <span class="eyebrow-line"></span> 制热开度计算</div>
+      <div class="eyebrow"><span class="brand-symbol">∿</span> EEV LAB <span class="eyebrow-line"></span> <span id="modeTitle">制热开度计算</span></div>
       <h1>电子膨胀阀开度</h1>
     </div>
   </header>
   <div class="workspace">
     <aside class="sidebar" id="sidebar" aria-label="工况查询与参数调试" tabindex="0">
       <div class="card config-card">
-        <label for="profileSelect">选择 P 参数配置 <small>选中即应用</small></label>
+        <div class="section-heading"><h2><span class="section-no">01</span> 配置选择</h2>
+          <div class="segmented mode-switch" role="group" aria-label="运行模式">
+            <button type="button" data-mode="heating" class="active" aria-pressed="true" disabled>制热</button>
+            <button type="button" data-mode="cooling" aria-pressed="false" disabled>制冷</button>
+          </div>
+        </div>
+        <label for="profileSelect">P 参数配置 <small>选中即应用</small></label>
         <select id="profileSelect" disabled><option value="config:default">默认参数</option><option value="custom">自定义参数</option></select>
         <p id="configError" class="error" role="alert" hidden></p>
       </div>
       <section class="card location-card">
-        <div class="section-heading"><h2><span class="section-no">01</span> 初始开度查询</h2><span class="point-key"><i></i> 图上定位</span></div>
+        <div class="section-heading"><h2><span class="section-no">02</span> 初始开度查询</h2><span class="point-key"><i></i> 图上定位</span></div>
         <div class="parameter-grid">
           <label class="field"><span>环温 TA</span><div class="input-wrap"><input id="ambient" type="number" min="-30" max="45" step="any" value="7"><em>°C</em></div></label>
-          <label class="field"><span>进水 Tw_inlet</span><div class="input-wrap"><input id="water" type="number" min="0" max="80" step="any" value="45"><em>°C</em></div></label>
+          <label class="field heating-only"><span>进水 Tw_inlet</span><div class="input-wrap"><input id="water" type="number" min="0" max="80" step="any" value="45"><em>°C</em></div></label>
         </div>
-        <label class="field delta-field"><span>进出水温差 ΔT <small>可选</small></span><div class="input-wrap"><input id="delta" type="number" min="-80" max="80" step="any" placeholder="留空：独立输入出水温度"><em>°C</em></div></label>
-        <p class="small muted delta-definition">ΔT＝出水−进水，出水＝进水＋ΔT。<br>填写 0 也会开启联动。</p>
+        <label class="field delta-field heating-only"><span>进出水温差 ΔT <small>可选</small></span><div class="input-wrap"><input id="delta" type="number" min="-80" max="80" step="any" placeholder="留空：独立输入出水温度"><em>°C</em></div></label>
+        <p class="small muted delta-definition heating-only">ΔT＝出水−进水，出水＝进水＋ΔT。<br>填写 0 也会开启联动。</p>
         <div id="pointError" role="alert" class="error" hidden></div>
-        <div class="result" aria-live="polite"><div class="result-label">当前初始开度<span id="resultKind">未关联出水温度</span></div><div class="result-number" id="openingValue">129</div><div class="result-divider"></div><div class="result-breakdown"><span>修正前 <b id="rawOpeningValue">129</b></span><span>关联最小开度 <b id="linkedMinimumValue">—</b></span></div><div class="result-breakdown second-row"><span>基准开度 <b id="baseValue">129.14</b></span><span>进水修正 <b id="correctionValue">0%</b></span></div></div>
-        <p class="small muted">环温 −30～45°C / 进水 0～80°C。<br>温差留空时不叠加、不执行最小开度修正。</p>
+        <div class="result" aria-live="polite"><div class="result-label">当前初始开度<span id="resultKind">未关联出水温度</span></div><div class="result-number" id="openingValue">129</div><div class="result-divider"></div><div class="result-breakdown"><span><span class="heating-only">修正前</span><span class="cooling-only">分段值</span> <b id="rawOpeningValue">129</b></span><span><span class="heating-only">关联最小开度</span><span class="cooling-only">主阀下限</span> <b id="linkedMinimumValue">—</b></span></div><div class="result-breakdown second-row heating-only"><span>基准开度 <b id="baseValue">129.14</b></span><span>进水修正 <b id="correctionValue">0%</b></span></div></div>
+        <p class="small muted heating-only">环温 −30～45°C / 进水 0～80°C。<br>温差留空时不叠加、不执行最小开度修正。</p>
       </section>
       <section class="card minimum-query-card">
-        <div class="section-heading"><h2><span class="section-no minimum-no">02</span> 最小开度查询</h2></div>
-        <p class="minimum-ambient">共用环温 TA <b id="minimumAmbient">7°C</b><span id="minimumBand"></span></p>
-        <div class="parameter-grid"><label class="field"><span>运行频率</span><div class="input-wrap"><input id="frequency" type="number" min="0" step="any" value="45"><em>Hz</em></div></label><label class="field"><span>出水 Tw_outlet</span><div class="input-wrap"><input id="outlet" type="number" min="0" max="80" step="any" value="45"><em>°C</em></div></label></div>
-        <p id="outletMode" class="small muted">出水温度范围为 0～80°C。</p><div id="minimumError" role="alert" class="error" hidden></div>
-        <div class="result minimum-result" aria-live="polite"><div class="result-label">当前最小开度 <span id="minimumStatus">频率 45 Hz</span></div><div class="result-number" id="minimumValue">86</div><div class="result-divider"></div><div class="result-breakdown"><span>EEV_min-45 <b id="minimumBase">86</b></span><span>出水修正 <b id="outletCorrection">0</b></span></div><div class="result-breakdown second-row"><span>P343 下限 <b id="minimumFloor">65</b></span><span id="minimumLimited">未触及下限</span></div></div>
-        <p class="small muted">环温和频率决定 EEV_min-45，出水温度用于修正。结果先向下取整，再执行 P343 下限。</p>
+        <div class="section-heading"><h2><span class="section-no minimum-no">03</span> 最小开度查询</h2></div>
+        <p class="minimum-ambient heating-only">共用环温 TA <b id="minimumAmbient">7°C</b><span id="minimumBand"></span></p>
+        <div class="parameter-grid heating-only"><label class="field"><span>运行频率</span><div class="input-wrap"><input id="frequency" type="number" min="0" step="any" value="45"><em>Hz</em></div></label><label class="field"><span>出水 Tw_outlet</span><div class="input-wrap"><input id="outlet" type="number" min="0" max="80" step="any" value="45"><em>°C</em></div></label></div>
+        <p id="outletMode" class="small muted heating-only">出水温度范围为 0～80°C。</p><div id="minimumError" role="alert" class="error heating-only" hidden></div>
+        <div class="result minimum-result" aria-live="polite"><div class="result-label">当前最小开度 <span id="minimumStatus">频率 45 Hz</span></div><div class="result-number" id="minimumValue">86</div><div class="result-divider heating-only"></div><div class="result-breakdown heating-only"><span>EEV_min-45 <b id="minimumBase">86</b></span><span>出水修正 <b id="outletCorrection">0</b></span></div><div class="result-breakdown second-row heating-only"><span>P343 下限 <b id="minimumFloor">65</b></span><span id="minimumLimited">未触及下限</span></div></div>
+        <p class="small muted heating-only">环温和频率决定 EEV_min-45，出水温度用于修正。结果先向下取整，再执行 P343 下限。</p>
       </section>
       <section class="card parameter-card" id="parameters" data-hub-section="P 参数调试">
         <details id="parameterEditor" class="parameter-editor">
-          <summary class="section-heading"><h2><span class="section-no">03</span> P 参数调试</h2><span id="draftBadge" class="draft-badge">已应用</span><i aria-hidden="true">⌄</i></summary>
+          <summary class="section-heading"><h2><span class="section-no">04</span> P 参数调试</h2><span id="draftBadge" class="draft-badge">已应用</span><i aria-hidden="true">⌄</i></summary>
           <p class="muted small">修改后自动更新，点击保存才写入历史。</p>
           <form id="parameterForm" novalidate>
             <label class="config-field" for="profileName">保存名称</label><input id="profileName" class="profile-name" type="text" maxlength="80" value="默认参数" disabled>
-            <fieldset><legend>初始开度 · 环温基准</legend><div class="parameter-grid">
+            <fieldset class="heating-only"><legend>初始开度 · 环温基准</legend><div class="parameter-grid">
               <label class="field"><span><b>P357</b> 外环1</span><div class="input-wrap"><input id="p357" type="number" step="any" value="10"><em>°C</em></div></label><label class="field"><span><b>P358</b> 外环2</span><div class="input-wrap"><input id="p358" type="number" step="any" value="-25"><em>°C</em></div></label>
               <label class="field"><span><b>P359</b> 开度1</span><div class="input-wrap"><input id="p359" type="number" min="0" step="any" value="130"></div></label><label class="field"><span><b>P360</b> 开度2</span><div class="input-wrap"><input id="p360" type="number" min="0" step="any" value="120"></div></label>
             </div></fieldset>
-            <fieldset><legend>初始开度 · 进水修正</legend><div class="parameter-grid"><label class="field"><span><b>P361</b> 进水25°C</span><div class="input-wrap"><input id="p361" type="number" step="any" value="20"><em>%</em></div></label><label class="field"><span><b>P362</b> 进水70°C</span><div class="input-wrap"><input id="p362" type="number" step="any" value="30"><em>%</em></div></label></div></fieldset>
-            <fieldset><legend>最小开度 · 环温 TA 分段基础值</legend><div class="parameter-grid">
+            <fieldset class="heating-only"><legend>初始开度 · 进水修正</legend><div class="parameter-grid"><label class="field"><span><b>P361</b> 进水25°C</span><div class="input-wrap"><input id="p361" type="number" step="any" value="20"><em>%</em></div></label><label class="field"><span><b>P362</b> 进水70°C</span><div class="input-wrap"><input id="p362" type="number" step="any" value="30"><em>%</em></div></label></div></fieldset>
+            <fieldset class="heating-only"><legend>最小开度 · 环温 TA 分段基础值</legend><div class="parameter-grid">
               <label class="field"><span><b>P344</b> ≥10°C</span><div class="input-wrap"><input id="p344" type="number" min="0" step="any" value="70"></div></label><label class="field"><span><b>P345</b> [5,10)°C</span><div class="input-wrap"><input id="p345" type="number" min="0" step="any" value="70"></div></label>
               <label class="field"><span><b>P346</b> [0,5)°C</span><div class="input-wrap"><input id="p346" type="number" min="0" step="any" value="70"></div></label><label class="field"><span><b>P347</b> [−5,0)°C</span><div class="input-wrap"><input id="p347" type="number" min="0" step="any" value="70"></div></label>
               <label class="field"><span><b>P348</b> [−10,−5)°C</span><div class="input-wrap"><input id="p348" type="number" min="0" step="any" value="70"></div></label><label class="field"><span><b>P349</b> ＜−10°C</span><div class="input-wrap"><input id="p349" type="number" min="0" step="any" value="70"></div></label>
             </div></fieldset>
-            <fieldset><legend>最小开度 · 修正与下限</legend><div class="parameter-grid"><label class="field"><span><b>P343</b> 最小开度下限</span><div class="input-wrap"><input id="p343" type="number" min="0" step="1" value="65"></div></label><label class="field"><span><b>P350</b> 频率修正 ΔPf</span><div class="input-wrap"><input id="p350" type="number" step="any" value="8"></div></label><label class="field"><span><b>P351</b> 出水修正 ΔPtwo</span><div class="input-wrap"><input id="p351" type="number" step="any" value="1"></div></label></div></fieldset>
+            <fieldset class="heating-only"><legend>最小开度 · 修正与下限</legend><div class="parameter-grid"><label class="field"><span><b>P343</b> 最小开度下限</span><div class="input-wrap"><input id="p343" type="number" min="0" step="1" value="65"></div></label><label class="field"><span><b>P350</b> 频率修正 ΔPf</span><div class="input-wrap"><input id="p350" type="number" step="any" value="8"></div></label><label class="field"><span><b>P351</b> 出水修正 ΔPtwo</span><div class="input-wrap"><input id="p351" type="number" step="any" value="1"></div></label></div></fieldset>
+            <fieldset class="cooling-only"><legend>制冷初始开度 · 环温 TA</legend>
+              <div class="parameter-grid">
+                <label class="field"><span><b>P353</b> [30,+∞)°C</span><div class="input-wrap"><input id="p353" type="number" min="0" step="1" placeholder="待填写"><em>步</em></div></label>
+                <label class="field"><span><b>P354</b> [20,30)°C</span><div class="input-wrap"><input id="p354" type="number" min="0" step="1" placeholder="待填写"><em>步</em></div></label>
+                <label class="field"><span><b>P355</b> [10,20)°C</span><div class="input-wrap"><input id="p355" type="number" min="0" step="1" placeholder="待填写"><em>步</em></div></label>
+                <label class="field"><span><b>P356</b> (−∞,10)°C</span><div class="input-wrap"><input id="p356" type="number" min="0" step="1" placeholder="待填写"><em>步</em></div></label>
+              </div>
+            </fieldset>
+            <fieldset class="cooling-only"><legend>制冷最小开度</legend>
+              <label class="field"><span><b>P352</b> 主阀最小开度</span><div class="input-wrap"><input id="p352" type="number" min="0" step="1" placeholder="待填写"><em>步</em></div></label>
+            </fieldset>
             <button id="resetParams" class="text-button reset-params" type="button">填入默认参数</button>
             <div id="paramError" role="alert" class="error" hidden></div>
             <button id="updateParams" class="primary-button" type="submit" disabled>保存</button>
@@ -77,13 +95,13 @@
       </section>
       <details class="card history-card" id="historyDetails" data-hub-section="保存历史">
         <summary class="section-heading"><h2>参数保存历史</h2><span class="history-count" id="historyCount">0 条</span><i aria-hidden="true">⌄</i></summary>
-        <p class="small muted">点击记录即应用初始与最小开度参数。</p>
+        <p class="small muted">点击记录可同时载入制热和制冷参数。</p>
         <div id="historyList" class="history-list"></div>
       </details>
     </aside>
     <section class="visual-area" aria-label="开度图表与数据" tabindex="0">
-      <section class="card chart-card" id="initial" data-hub-section="初始开度">
-        <div class="chart-heading"><div><div class="eyebrow subtle">INITIAL OPENING</div><h2>初始开度曲面</h2></div><span id="modeBadge" class="pill">v1.5.1</span></div>
+      <section class="card chart-card heating-only" id="initial" data-hub-section="初始开度" data-hub-link-class="heating-only">
+        <div class="chart-heading"><div><div class="eyebrow subtle">INITIAL OPENING</div><h2>初始开度曲面</h2></div><span id="modeBadge" class="pill">v1.6.0</span></div>
         <div class="chart-stats"><span>环温 <b>−30～45°C</b></span><span>进水 <b>0～80°C</b></span><span>开度范围 <b id="rangeValue">84～156</b></span><span>网格 <b id="gridCount">6,156 点</b></span></div>
         <div id="linkStatus" class="link-status">温差未填写：独立显示初始开度。填写温差后叠加最小开度，并执行下限修正。</div>
         <div class="chart-toolbar"><div class="segmented" aria-label="初始开度视角"><button type="button" data-chart="initial" data-view="perspective" class="active">三维视角</button><button type="button" data-chart="initial" data-view="top">俯视</button><button type="button" data-chart="initial" data-view="front">进水侧视</button></div><div class="view-controls"><label><input id="showKnots" type="checkbox"> 拐点线</label><label><input id="showSlices" type="checkbox" checked> 截线</label><button type="button" id="resetView" class="icon-button">↺ <span>复位</span></button></div></div>
@@ -94,7 +112,7 @@
         <div class="plot-note"><span class="orange-dot"></span><span id="pointCaption"></span><button id="exportPng" class="text-button" type="button">保存图像</button></div>
       </section>
 
-      <section class="card chart-card minimum-chart-card" id="minimum" data-hub-section="最小开度">
+      <section class="card chart-card minimum-chart-card heating-only" id="minimum" data-hub-section="最小开度" data-hub-link-class="heating-only">
         <div class="chart-heading"><div><div class="eyebrow subtle minimum-eyebrow">MINIMUM OPENING</div><h2>最小开度曲面</h2></div><span class="pill minimum-pill">环温 TA × 出水 Tw_outlet</span></div>
         <div class="chart-stats"><span>环温 <b>−30～45°C</b></span><span>出水 <b id="minimumOutletRange">0～80°C</b></span><span>开度范围 <b id="minimumRangeValue"></b></span><span>运行频率 <b id="minimumFrequencyRange">45 Hz</b></span></div>
         <div class="band-heading"><span>环温 <b id="minimumChartAmbient">7°C</b> · 出水 <b id="minimumChartOutlet">45°C</b></span><span id="minimumBandHint">点击频率区间单独查看</span></div>
@@ -107,7 +125,7 @@
         <div class="plot-note"><span class="purple-dot" id="minimumDot"></span><span id="minimumCaption"></span><button id="exportMinimumPng" class="text-button" type="button">保存图像</button></div>
       </section>
 
-      <details class="card data-details" id="dataDetails"><summary><span><span class="section-no">04</span><b>初始开度二维图表与数据</b></span><span class="expand-label">展开 <i>⌄</i></span></summary><div class="details-body">
+      <details class="card data-details heating-only" id="dataDetails"><summary><span><span class="section-no">05</span><b>初始开度二维图表与数据</b></span><span class="expand-label">展开 <i>⌄</i></span></summary><div class="details-body">
         <div class="data-intro"><label class="metric-label">查看数据 <select id="tableMetric"><option value="final">当前初始开度</option><option value="raw">修正前初始开度</option><option value="minimum" disabled>关联最小开度</option></select></label><button id="exportCsv" class="outline-button" type="button">导出 CSV</button></div>
         <div class="heatmap-wrap"><canvas id="heatmap" role="img" aria-label="初始开度二维热力图"></canvas><div id="heatTooltip" class="plot-tooltip" hidden></div></div>
         <div class="slices-grid"><section><h3 id="waterSliceTitle"></h3><div id="waterSlice" class="slice-chart"></div></section><section><h3 id="ambientSliceTitle"></h3><div id="ambientSlice" class="slice-chart"></div></section></div>
@@ -128,7 +146,7 @@
           <div class="table-scroll" tabindex="0"><table id="dataTable" class="opening-grid"></table></div>
         </details>
       </div></details>
-      <details class="card data-details" id="minimumDataDetails"><summary><span><span class="section-no minimum-no">05</span><b>最小开度二维图表与数据</b></span><span class="expand-label">展开 <i>⌄</i></span></summary><div class="details-body">
+      <details class="card data-details heating-only" id="minimumDataDetails"><summary><span><span class="section-no minimum-no">06</span><b>最小开度二维图表与数据</b></span><span class="expand-label">展开 <i>⌄</i></span></summary><div class="details-body">
         <details class="table-details lookup-details" open>
           <summary><span><b>EEV_min-45 查表</b><small>环温选列，频率选行</small></span><i>⌄</i></summary>
           <div class="table-scroll" tabindex="0"><table id="baseLookupTable" aria-label="EEV_min-45 环温与运行频率分段表"></table></div>
@@ -154,6 +172,38 @@
           <div class="table-scroll" tabindex="0"><table id="minimumDataTable" class="opening-grid"></table></div>
         </details>
       </div></details>
+      <section class="card chart-card cooling-only cooling-card" id="cooling" data-hub-section="制冷开度" data-hub-link-class="cooling-only" aria-labelledby="coolingTitle">
+        <div class="chart-heading">
+          <div><div class="eyebrow subtle">COOLING · EEV</div><h2 id="coolingTitle">制冷初始开度</h2></div>
+          <span id="coolingVersion" class="pill"></span>
+        </div>
+        <div class="chart-stats" id="coolingStats">
+          <span>环温 TA <b id="coolingAmbient">—</b></span><span>当前分段 <b id="coolingBand">—</b></span>
+          <span>初始开度 <b id="coolingOpening">—</b></span><span>主阀最小开度 <b id="coolingMinimum">—</b></span>
+        </div>
+        <div class="cooling-alert" id="coolingAlert" hidden><span id="coolingMessage" role="status"></span><button type="button" id="editCooling" class="outline-button">填写参数</button></div>
+        <div class="cooling-legend">
+          <span><i></i>初始开度</span><span><i></i>主阀最小开度 P352</span>
+          <span id="rawCoolingKey" hidden><i></i>修正前</span>
+        </div>
+        <div class="cooling-plot">
+          <canvas id="coolingChart" role="img" tabindex="0" aria-label="制冷初始开度随环温变化的阶梯图及主阀最小开度，左右方向键调整环温"></canvas>
+          <div id="coolingTooltip" class="plot-tooltip" hidden></div>
+        </div>
+        <div class="plot-note"><span class="orange-dot"></span><span id="coolingCaption"></span><button id="exportCoolingPng" class="text-button" type="button">保存图像</button></div>
+      </section>
+      <details class="card data-details cooling-only" id="coolingDetails" data-hub-section="制冷分段表" data-hub-link-class="cooling-only" open>
+        <summary><span><span class="section-no">05</span><b>制冷开度分段表</b></span><span class="expand-label">收起 <i>⌄</i></span></summary>
+        <div class="details-body">
+          <div class="data-intro"><span class="muted small">点击区间定位环温</span><button id="exportCoolingCsv" class="outline-button" type="button">导出 CSV</button></div>
+          <div class="table-scroll cooling-scroll">
+            <table id="coolingTable" aria-label="制冷初始开度与主阀最小开度，单位为步">
+              <thead><tr><th scope="col">环温 TA (℃)</th><th scope="col">参数</th><th scope="col">分段值</th><th scope="col">最小开度</th><th scope="col">初始开度</th></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </details>
     </section>
   </div>
-</main><script src="model.js"></script><script src="p-configs.js"></script><script src="storage.js"></script><script src="surface-chart.js"></script><script src="data-view.js"></script><script src="app.js"></script></body></html>
+</main><script src="model.js"></script><script src="p-configs.js"></script><script src="storage.js"></script><script src="surface-chart.js"></script><script src="data-view.js"></script><script src="cooling-view.js"></script><script src="app.js"></script></body></html>

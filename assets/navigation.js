@@ -56,6 +56,8 @@
       const link = document.createElement('a');
       link.href = '#' + section.id;
       link.textContent = section.dataset.hubSection;
+      // 复用工具页的模式样式，避免跳转到当前模式下隐藏的图表。
+      if (section.dataset.hubLinkClass) link.classList.add(section.dataset.hubLinkClass);
       link.addEventListener('click', event => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         setOpen(false);
