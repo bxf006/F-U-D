@@ -17,34 +17,44 @@
     constructor(options){this.options=options;this.data=null;this.dirty=true;const o=options;
       $(o.details).addEventListener('toggle',()=>{$(o.details).querySelector('.expand-label').innerHTML=($(o.details).open?'收起':'展开')+' <i>⌄</i>';if($(o.details).open)requestAnimationFrame(()=>this.render());});
       $(o.tableDetails).addEventListener('toggle',()=>{$(o.tableHint).textContent=($(o.tableDetails).open?'点击收起':'点击展开');});
-      this.compact=true;
+      this.mode='interval';this.cells=[];this.marks=[];this.selected=null;
+      new ResizeObserver(()=>this.positionMarks()).observe($(o.table));
       this.tools=$(o.tableDetails).querySelector('.table-tools');
       this.tools.querySelector('.table-mode').addEventListener('click',e=>{
-        const button=e.target.closest('[data-compact]');
-        if(!button||this.compact===(button.dataset.compact==='true'))return;
-        this.compact=button.dataset.compact==='true';
+        const button=e.target.closest('[data-table-mode]');
+        if(!button||button.dataset.tableMode===this.mode)return;
+        this.mode=button.dataset.tableMode;
         for(const b of this.tools.querySelectorAll('button')){
           b.classList.toggle('active',b===button);b.setAttribute('aria-pressed',String(b===button));
         }
         this.buildTable();this.highlight();
         this.revealPoint();
       });
+      $(o.table).addEventListener('pointermove',e=>{
+        const cell=e.target.closest('td.merged:not([aria-disabled])');
+        if(!cell)return;
+        const {r,c}=this.tablePosition(cell,e);
+        const title=this.cellTitle(r,c);
+        if(cell.title!==title)cell.title=title;
+      });
       $(o.table).addEventListener('click',e=>{
-        const cell=e.target.closest('td[data-row]');
-        if(cell&&this.data)this.pick(Number(cell.dataset.row),Number(cell.dataset.col));
+        const cell=e.target.closest('td[data-row]:not([aria-disabled])');
+        if(!cell||!this.layout)return;
+        const {r,c}=this.tablePosition(cell,e.detail?e:null);
+        this.pickGroup(r,c);
       });
       $(o.table).addEventListener('keydown',e=>{
         const cell=e.target.closest('td[data-row]');
         if(!cell||!this.layout||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter',' '].includes(e.key))return;
         e.preventDefault();
         const {rows,cols}=this.layout;
-        let r=rows.index[cell.dataset.row],c=cols.index[cell.dataset.col];
-        if(e.key==='ArrowLeft')c--;if(e.key==='ArrowRight')c++;
-        if(e.key==='ArrowUp')r--;if(e.key==='ArrowDown')r++;
+        let {r,c}=this.tablePosition(cell);
+        if(e.key==='ArrowLeft')c=cols.index[cell.dataset.col]-1;
+        if(e.key==='ArrowRight')c=cols.index[cell.dataset.col]+cell.colSpan;
+        if(e.key==='ArrowUp')r=rows.index[cell.dataset.row]-1;
+        if(e.key==='ArrowDown')r=rows.index[cell.dataset.row]+cell.rowSpan;
         if(!rows.groups[r]||!cols.groups[c])return;
-        const row=rows.groups[r].representative,col=cols.groups[c].representative;
-        if(this.data.values[row][col]===null)return;
-        this.pick(row,col);
+        this.pickGroup(r,c);
         $(o.table).querySelector('.current-cell')?.focus({preventScroll:true});this.revealPoint();
       });
       $(o.heatmap).addEventListener('pointermove',e=>{const point=this.heatPoint(e);if(!point||!this.data){$(o.tooltip).hidden=true;return;}const d=this.data;$(o.tooltip).textContent=`${d.xLabel} ${fmt(d.xValues[point.col])}${d.xUnit}\n${d.yLabels[point.row]}\n${d.values[point.row][point.col]===null?'联动出水超出 0～80°C':d.values[point.row][point.col]+' 步'}`;$(o.tooltip).hidden=false;const parent=$(o.heatmap).parentElement;$(o.tooltip).style.left=Math.max(4,Math.min(point.x+14,parent.clientWidth-$(o.tooltip).offsetWidth-8))+'px';$(o.tooltip).style.top=Math.max(4,Math.min(point.y+12,parent.clientHeight-$(o.tooltip).offsetHeight-8))+'px';});
@@ -104,15 +114,53 @@
       if(merged&&group.valid)th.title+='，点击数值定位至 '+fmt(coords[representative])+unit;
       return th;
     }
+    pickGroup(r,c){
+      this.pick(this.layout.rows.groups[r].representative,this.layout.cols.groups[c].representative);
+    }
+    // 合并后仍按指针下方的区间定位，各列宽度由表头决定。
+    tablePosition(cell,event){
+      const table=$(this.options.table),{rows,cols}=this.layout;
+      let r=rows.index[cell.dataset.row],c=cols.index[cell.dataset.col];
+      if(!event)return cell.classList.contains('current-cell')&&this.selected?this.selected:{r,c};
+      const lastR=r+cell.rowSpan-1,lastC=c+cell.colSpan-1;
+      while(r<lastR&&event.clientY>=table.rows[r+1].cells[0].getBoundingClientRect().bottom)r++;
+      while(c<lastC&&event.clientX>=table.rows[0].cells[c+1].getBoundingClientRect().right)c++;
+      return {r,c};
+    }
+    cellTitle(r,c){
+      const table=$(this.options.table),{rows,cols,boundaries}=this.layout;
+      const value=this.data.values[rows.groups[r].representative][cols.groups[c].representative];
+      const lines=[table.rows[r+1].cells[0].title,table.rows[0].cells[c+1].title,value+' 步'];
+      const edge=boundaries.get(r*cols.groups.length+c);
+      if(edge&1)lines.push('P343 下限边界');
+      if(edge&2)lines.push('初始开度与最小开度的约束边界');
+      return lines.join('\n');
+    }
+    positionMarks(){
+      const table=$(this.options.table);
+      if(!this.marks.length||!table.offsetWidth)return;
+      const xs=Array.from(table.rows[0].cells).slice(1).map(th=>th.getBoundingClientRect());
+      const ys=Array.from(table.tBodies[0].rows,tr=>tr.cells[0].getBoundingClientRect());
+      table.style.setProperty('--row-head',table.rows[0].cells[0].offsetWidth+'px');
+      table.style.setProperty('--col-head',table.rows[0].offsetHeight+'px');
+      for(const {mark,block,r,c} of this.marks){
+        const x=xs[c],y=ys[r];
+        mark.style.left=(x.left-xs[block.c].left)+'px';mark.style.top=(y.top-ys[block.r].top)+'px';
+        mark.style.width=(x.width-(c===block.c+block.colSpan-1?1:0))+'px';
+        mark.style.height=(y.height-(r===block.r+block.rowSpan-1?1:0))+'px';
+      }
+    }
     buildTable(){
       const table=$(this.options.table),d=this.data;
       table.replaceChildren();this.dirty=false;this.layout=null;
+      this.cells=[];this.marks=[];this.selected=null;
       const count=this.tools.querySelector('.table-size');
       count.textContent='';
       if(!d)return;
-      const layout=this.layout=root.EEVModel.tableLayout(d,this.compact);
+      const layout=this.layout=root.EEVModel.tableLayout(d,this.mode!=='degree');
+      const regions=this.mode==='simple'?root.EEVModel.mergeTableCells(d,layout):null;
       const rows=layout.rows.groups,cols=layout.cols.groups;
-      count.textContent=rows.length+' 行 × '+cols.length+' 列';
+      count.textContent=rows.length+' 行 × '+cols.length+' 列'+(regions?' · '+regions.count.toLocaleString()+' 格':'');
       this.tools.querySelector('.limit-key').hidden=!layout.boundaries.size;
       const head=table.createTHead().insertRow(),body=table.createTBody();
       const corner=document.createElement('th');corner.scope='col';
@@ -122,49 +170,74 @@
         const line=body.insertRow(),th=this.axisHeader(rg,true),row=rg.representative;
         const rowKnot=th.classList.contains('knot-row');
         line.append(th);
+        this.cells[ri]=[];
         cols.forEach((cg,ci)=>{
-          const td=line.insertCell(),col=cg.representative,value=d.values[row][col];
-          td.dataset.row=row;td.dataset.col=col;td.tabIndex=-1;
-          if(value===null){
-            td.textContent='—';td.title='联动出水超出 0～80°C';td.setAttribute('aria-disabled','true');return;
-          }
+          const col=cg.representative,value=d.values[row][col],block=regions?.grid[ri][ci];
+          const merged=block&&(block.rowSpan>1||block.colSpan>1);
+          const anchor=!merged||(ri===block.r&&ci===block.c);
+          const td=anchor?line.insertCell():this.cells[block.r][block.c];
+          this.cells[ri][ci]=td;
           const colKnot=headers[ci].classList.contains('knot-col');
-          if(rowKnot)td.classList.add('knot-row');
-          if(colKnot)td.classList.add('knot-col');
-          if(rowKnot&&colKnot)td.classList.add('knot-cross');
-          if(!rowKnot&&!colKnot)td.style.backgroundColor=root.EEVChartColor(value,d.min,d.max,d.palette,.22);
-          const edge=layout.boundaries.get(ri*cols.length+ci);
-          const lines=[th.title,headers[ci].title,value+' 步'];
-          if(edge){
-            td.classList.add('limit-knot');
-            if(edge&1)lines.push('P343 下限边界');
-            if(edge&2)lines.push('初始开度与最小开度的约束边界');
+          if(anchor){
+            td.dataset.row=row;td.dataset.col=col;td.tabIndex=-1;
+            if(merged){
+              td.classList.add('merged');
+              if(block.rowSpan>1)td.rowSpan=block.rowSpan;
+              if(block.colSpan>1)td.colSpan=block.colSpan;
+            }
+            if(value===null){
+              td.textContent='—';td.title='联动出水超出 0～80°C';td.setAttribute('aria-disabled','true');return;
+            }
+            if(merged){
+              const label=document.createElement('span');label.className='merged-value';
+              label.textContent=value;td.append(label);
+            }else td.textContent=value;
+            td.title=this.cellTitle(ri,ci);
+            if(merged||(!rowKnot&&!colKnot))td.style.backgroundColor=root.EEVChartColor(value,d.min,d.max,d.palette,.22);
           }
-          td.textContent=value;td.title=lines.join('\n');
+          const edge=layout.boundaries.get(ri*cols.length+ci);
+          if(value===null||(!rowKnot&&!colKnot&&!edge))return;
+          // 拐点和下限标识只覆盖原区间，不将整个合并格标作拐点。
+          let target=td;
+          if(merged){
+            target=document.createElement('i');target.className='merge-mark';target.setAttribute('aria-hidden','true');
+            td.prepend(target);this.marks.push({mark:target,block,r:ri,c:ci});
+          }
+          if(rowKnot)target.classList.add('knot-row');
+          if(colKnot)target.classList.add('knot-col');
+          if(rowKnot&&colKnot)target.classList.add('knot-cross');
+          if(edge)target.classList.add('limit-knot');
         });
       });
+      this.positionMarks();
     }
     highlight(){
       const table=$(this.options.table);
       table.querySelectorAll('.current-cell,.current-axis').forEach(el=>{
         el.classList.remove('current-cell','current-axis');if(el.tagName==='TD')el.tabIndex=-1;
       });
+      this.selected=null;
       const point=this.cellPoint();if(!point||!this.layout)return;
-      const row=this.layout.rows.index[point.row]+1,col=this.layout.cols.index[point.col]+1;
-      const cell=table.rows[row].cells[col];cell.classList.add('current-cell');cell.tabIndex=0;
-      table.rows[0].cells[col].classList.add('current-axis');table.rows[row].cells[0].classList.add('current-axis');
+      const r=this.layout.rows.index[point.row],c=this.layout.cols.index[point.col];
+      const cell=this.cells[r][c];cell.classList.add('current-cell');cell.tabIndex=0;
+      this.selected={r,c};
+      // 定位仍使用点击处的区间，选中样式覆盖整个合并格对应的行与列。
+      const top=this.layout.rows.index[cell.dataset.row],left=this.layout.cols.index[cell.dataset.col];
+      for(let i=top;i<top+cell.rowSpan;i++)table.rows[i+1].cells[0].classList.add('current-axis');
+      for(let j=left;j<left+cell.colSpan;j++)table.rows[0].cells[j+1].classList.add('current-axis');
     }
     revealPoint(){
-      const table=$(this.options.table),scroller=table.parentElement,cell=table.querySelector('.current-cell');
-      if(!cell)return;
-      const rect=cell.getBoundingClientRect(),box=scroller.getBoundingClientRect(),corner=table.rows[0].cells[0];
-      if(rect.left<box.left+corner.offsetWidth||rect.right>box.right)
-        scroller.scrollLeft+=rect.left-box.left-(scroller.clientWidth+corner.offsetWidth-rect.width)/2;
-      if(rect.top<box.top+corner.offsetHeight||rect.bottom>box.bottom)
-        scroller.scrollTop+=rect.top-box.top-(scroller.clientHeight+corner.offsetHeight-rect.height)/2;
+      if(!this.selected)return;
+      const table=$(this.options.table),scroller=table.parentElement,{r,c}=this.selected;
+      const x=table.rows[0].cells[c+1].getBoundingClientRect(),y=table.rows[r+1].cells[0].getBoundingClientRect();
+      const box=scroller.getBoundingClientRect(),corner=table.rows[0].cells[0];
+      if(x.left<box.left+corner.offsetWidth||x.right>box.right)
+        scroller.scrollLeft+=x.left-box.left-(scroller.clientWidth+corner.offsetWidth-x.width)/2;
+      if(y.top<box.top+corner.offsetHeight||y.bottom>box.bottom)
+        scroller.scrollTop+=y.top-box.top-(scroller.clientHeight+corner.offsetHeight-y.height)/2;
     }
     render(){if(this.dirty)this.buildTable();this.drawHeatmap();this.highlight();for(const line of this.options.lines){const spec=this.data?.lines?.find(s=>s.container===line.container);$(line.title).textContent=spec?.title||'当前工况截线';$(line.container).innerHTML=spec?lineSvg(spec):'';}}
-    scrollToPoint(){this.revealPoint();$(this.options.table).querySelector('.current-cell')?.scrollIntoView({block:'nearest',inline:'nearest'});}
+    scrollToPoint(){$(this.options.table).querySelector('.current-cell')?.scrollIntoView({block:'nearest',inline:'nearest'});this.revealPoint();}
   }
   root.EEVDataView=DataView;
 })(window);

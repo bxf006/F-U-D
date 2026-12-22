@@ -83,14 +83,14 @@
     </aside>
     <section class="visual-area" aria-label="开度图表与数据" tabindex="0">
       <section class="card chart-card" id="initial" data-hub-section="初始开度">
-        <div class="chart-heading"><div><div class="eyebrow subtle">INITIAL OPENING</div><h2>初始开度曲面</h2></div><span id="modeBadge" class="pill">v1.4.3</span></div>
+        <div class="chart-heading"><div><div class="eyebrow subtle">INITIAL OPENING</div><h2>初始开度曲面</h2></div><span id="modeBadge" class="pill">v1.5.1</span></div>
         <div class="chart-stats"><span>环温 <b>−30～45°C</b></span><span>进水 <b>0～80°C</b></span><span>开度范围 <b id="rangeValue">84～156</b></span><span>网格 <b id="gridCount">6,156 点</b></span></div>
         <div id="linkStatus" class="link-status">温差未填写：独立显示初始开度。填写温差后叠加最小开度，并执行下限修正。</div>
         <div class="chart-toolbar"><div class="segmented" aria-label="初始开度视角"><button type="button" data-chart="initial" data-view="perspective" class="active">三维视角</button><button type="button" data-chart="initial" data-view="top">俯视</button><button type="button" data-chart="initial" data-view="front">进水侧视</button></div><div class="view-controls"><label><input id="showKnots" type="checkbox"> 拐点线</label><label><input id="showSlices" type="checkbox" checked> 截线</label><button type="button" id="resetView" class="icon-button">↺ <span>复位</span></button></div></div>
-        <div class="overlay-options"><label><input id="showMinimumOverlay" type="checkbox" checked disabled> 叠加最小开度曲面</label><span id="overlayAxisHint">需填写温差</span></div>
+        <div class="overlay-options"><label><input id="showMinimumOverlay" type="checkbox" checked disabled> 叠加最小开度曲面</label><span id="overlayAxisHint">需填写温差</span><span id="overlaySlicesKey" hidden><i class="line-swatch"></i> 最小开度截线</span></div>
         <div class="plot-container" id="plotContainer"><canvas id="surface" tabindex="0" role="img" aria-label="初始开度：进水温度、环温、初始开度；可拖动、缩放及点击定位"></canvas><div id="surfaceTooltip" class="plot-tooltip" hidden></div><div id="plotError" class="plot-error" hidden>请先修正参数</div></div>
         <div class="plot-footer"><span class="interaction-hint">拖动旋转 · Ctrl＋滚轮缩放 · 悬停读数 · 点击定位</span><div class="color-legend"><span id="legendMin">84</span><i></i><span id="legendMax">156</span><span class="muted">初始开度</span></div></div>
-        <div class="knot-legend"><span><i class="line-swatch teal"></i> 环温 P357/P358、进水 25/45/70°C</span><span id="overlayLegend" hidden><i class="line-swatch purple"></i> 最小开度 · 环温 −10/−5/0/5/10°C，紫色虚线为 P343 下限</span><span id="constraintLegend" hidden><i class="line-swatch orange"></i> 初始开度上调边界</span></div>
+        <div class="knot-legend"><span><i class="line-swatch teal"></i> 环温 P357/P358、进水 25/45/70°C</span><span id="overlayLegend" hidden><i class="line-swatch purple"></i> 最小开度 · 环温 −10/−5/0/5/10°C，紫色短虚线为 P343 下限</span><span id="constraintLegend" hidden><i class="line-swatch orange"></i> 初始开度上调边界</span></div>
         <div class="plot-note"><span class="orange-dot"></span><span id="pointCaption"></span><button id="exportPng" class="text-button" type="button">保存图像</button></div>
       </section>
 
@@ -114,8 +114,9 @@
         <details class="table-details" id="tableDetails" open><summary><span><b>完整数值表</b><small id="tableToggleHint">点击收起</small></span><i>⌄</i></summary><div class="table-actions"><p id="tablePointNote" class="muted small"></p><button id="scrollToCell" class="text-button" type="button">滚动到当前工况</button></div>
           <div class="table-tools">
             <div class="segmented table-mode" role="group" aria-label="初始开度表温度显示方式">
-              <button type="button" class="active" aria-pressed="true" data-compact="true" title="按 1℃ 网格合并全部数值相同的相邻行和列">区间</button>
-              <button type="button" aria-pressed="false" data-compact="false" title="查看每 1℃ 的原始数据">逐度</button>
+              <button type="button" aria-pressed="false" data-table-mode="simple" title="沿用区间表头，合并相邻同值单元格">精简</button>
+              <button type="button" class="active" aria-pressed="true" data-table-mode="interval" title="按 1℃ 网格合并全部数值相同的相邻行和列">区间</button>
+              <button type="button" aria-pressed="false" data-table-mode="degree" title="查看每 1℃ 的原始数据">逐度</button>
             </div>
             <span class="table-size"></span>
             <div class="table-legend">
@@ -139,8 +140,9 @@
         <details class="table-details" id="minimumTableDetails" open><summary><span><b>完整最小开度表</b><small id="minimumTableToggleHint">点击收起</small></span><i>⌄</i></summary><div class="table-actions"><p class="small muted" id="minimumTableNote"></p><button id="scrollToMinimumCell" class="text-button" type="button">滚动到当前工况</button></div>
           <div class="table-tools">
             <div class="segmented table-mode" role="group" aria-label="最小开度表温度显示方式">
-              <button type="button" class="active" aria-pressed="true" data-compact="true" title="按 1℃ 网格合并全部数值相同的相邻行和列">区间</button>
-              <button type="button" aria-pressed="false" data-compact="false" title="查看每 1℃ 的原始数据">逐度</button>
+              <button type="button" aria-pressed="false" data-table-mode="simple" title="沿用区间表头，合并相邻同值单元格">精简</button>
+              <button type="button" class="active" aria-pressed="true" data-table-mode="interval" title="按 1℃ 网格合并全部数值相同的相邻行和列">区间</button>
+              <button type="button" aria-pressed="false" data-table-mode="degree" title="查看每 1℃ 的原始数据">逐度</button>
             </div>
             <span class="table-size"></span>
             <div class="table-legend">

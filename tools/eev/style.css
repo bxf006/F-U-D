@@ -23,10 +23,11 @@
 .lookup-details{border-top:0;border-bottom:1px solid var(--line);margin:0 0 18px;padding-bottom:8px}
 .lookup-details>summary{padding:5px 0 10px}
 .lookup-details .table-scroll{margin-top:0}
-#baseLookupTable td{cursor:default;background:#faf8fc;color:#503d6a;font-size:12px;height:35px;border-color:#fff}
+#baseLookupTable td{cursor:default;background:#faf8fc;color:#503d6a;font-size:12px;height:23px;border-color:#fff}
 #baseLookupTable td.current-cell{background:#fff1e4;color:#8b4717}
 #baseLookupTable thead th{line-height:1.45}
-#baseLookupTable th,#baseLookupTable td{padding-inline:6px}
+#baseLookupTable th,#baseLookupTable td{padding:2px 4px}
+#baseLookupTable tbody th{height:23px}
 #baseLookupTable th small{display:block;font-weight:400;opacity:.85}
 #baseLookupTable th:not(.current-axis){background:#f0edf6;color:#685184}
 #baseLookupNote{color:#765b92;line-height:1.8}
@@ -90,7 +91,7 @@
 .parameter-card>.error,.history-list{margin-bottom:16px}
 @media(max-width:1100px){.config-card{padding:14px 18px}}
 
-/* 温区表与逐度表共用拐点标识。 */
+/* 三种表格模式共用拐点标识。 */
 .table-details{--row-tint:#d5f2ec;--col-tint:#dbeaff;--cross-tint:#23647d;--limit-tone:#853baa}
 .table-tools,.table-legend,.table-legend span{display:flex;align-items:center}
 .table-tools,.table-legend{flex-wrap:wrap;gap:8px 14px}
@@ -106,19 +107,28 @@
 .current-key:before{border:2px solid var(--orange)}
 .limit-key:before{background:var(--limit-tone);clip-path:polygon(0 0,100% 0,100% 100%)}
 .opening-grid{font-size:11px}
-.opening-grid th,.opening-grid td{height:32px}
-.opening-grid td{padding-inline:3px}
-.opening-grid tbody th{padding-inline:5px}
-.opening-grid th strong{font-weight:700;text-decoration:underline;text-underline-offset:3px}
-.opening-grid th small{display:block;font-size:10px;margin-top:4px;font-weight:500}
+.opening-grid th,.opening-grid td{height:21px;line-height:1.2;padding:1px 2px}
+.opening-grid thead th{padding-inline:1.5px}
+.opening-grid thead th:first-child{padding:1px 3px;line-height:1.1}
+.opening-grid tbody th{padding-inline:3px}
+.opening-grid th strong{font-weight:700;text-decoration:underline;text-underline-offset:2px}
+.opening-grid th small{display:block;font-size:10px;margin-top:1px;font-weight:500}
 .opening-grid .knot-row{background-color:var(--row-tint);color:#115d54}
 .opening-grid .knot-col{background-color:var(--col-tint);color:#204d83}
 .opening-grid th.knot-row{background-color:#b2e5d9;border-left:3px solid #279e86}
 .opening-grid th.knot-col{background-color:#bddaff;border-top:3px solid #4f8ac9}
 .opening-grid .knot-cross{background-color:var(--cross-tint);color:#fff;font-weight:650}
-.opening-grid .limit-knot{background-image:linear-gradient(45deg,transparent 49%,var(--limit-tone) 51%);background-position:top 2px right 2px;background-size:9px 9px;background-repeat:no-repeat}
+.opening-grid .limit-knot{background-image:linear-gradient(45deg,transparent 49%,var(--limit-tone) 51%);background-position:top 1px right 1px;background-size:6px 6px;background-repeat:no-repeat}
 .opening-grid .knot-cross.limit-knot{--limit-tone:#e9beff}
-.opening-grid th.current-axis{box-shadow:inset 0 0 0 2px var(--orange)}
+.opening-grid td.merged{position:relative;vertical-align:middle;border-color:#fff}
+.opening-grid .merge-mark{position:absolute;pointer-events:none}
+.opening-grid .merged-value{position:sticky;left:calc(var(--row-head,75px) + 4px);right:5px;top:calc(var(--col-head,26px) + 3px);bottom:3px;display:inline-block;font-weight:600;line-height:1.2;pointer-events:none}
+.opening-grid .knot-cross~.merged-value{border-radius:3px;background:#fff;box-shadow:0 0 0 1px #fff}
+.opening-grid td.merged:not([aria-disabled]):hover::after,.opening-grid td.merged.current-cell::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 2px #455d65;pointer-events:none}
+.opening-grid td.merged.current-cell::after{box-shadow:inset 0 0 0 2px var(--orange)}
+.opening-grid th.current-axis{background:#ffead9;color:#893e0d;box-shadow:inset 0 0 0 1px var(--orange);font-weight:700}
+.opening-grid thead th.current-axis{border-bottom-color:var(--orange)}
+.opening-grid tbody th.current-axis{border-right-color:var(--orange)}
 .opening-grid td[aria-disabled]{cursor:default;color:#94a6ad;background:#edf1f3;box-shadow:none}
 @media(max-width:930px){.table-legend{margin-left:0;gap:6px 10px}.opening-grid th{font-size:10px}}
 .chart-card:has(#showKnots:not(:checked)) .knot-legend,
@@ -140,3 +150,5 @@
   .sidebar>.card,.visual-area>.card{flex:none}
   .sidebar .history-list{max-height:none;overflow:visible}
 }
+#overlaySlicesKey{color:#7139a6;white-space:nowrap}
+#overlaySlicesKey .line-swatch{border-color:currentColor;border-top-style:dashed;vertical-align:middle;margin-right:3px}

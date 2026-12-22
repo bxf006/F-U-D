@@ -333,7 +333,7 @@
     $('water-help').textContent = state.mode === 'cooling' ? '制冷上下限不依赖水温；初始频率按温差计算。' : '输入温度或点击曲面，查询与定位双向联动。';
     $('chart-description').textContent = `${MODE_NAMES[state.mode]} · ${selectedModes().map(mode => window.FrequencySurface.palette[mode].label).join(' + ')}${quietResult ? ` · 静音 ${state.quietLevel} 档` : ''}${query.targetValid ? ` · 目标水温 ${state.targetTw}℃` : ' · 目标水温待输入'}${query.hpOffValid ? ` · 停机温差 ${state.deltaTwHpOff}℃` : ' · 停机温差待输入'}`;
     $('point-label').textContent = `TA ${state.ta}℃ / 板换出水 ${state.tw}℃ / 一次侧总供水 ${state.supplyTw}℃`;
-    $('surface-canvas').setAttribute('aria-label', `${$('chart-description').textContent}的三维频率曲面。横轴环温 −30～45℃，纵深轴板换出水 0～80℃，竖轴频率。当前 TA ${state.ta}℃、板换出水 ${state.tw}℃。${results.map(item => `${window.FrequencySurface.palette[item.functionMode].label} 控制上限 ${item.result.upper} Hz、下限 ${item.result.lower} Hz${item.initial ? `、初始 ${item.initial.frequency} Hz` : ''}`).join('；')}。上限暖色，下限冷色，初始频率紫色，线条标示拐点。单击曲面同步环温与水温到查询输入；拖动或方向键旋转，滚轮或加减键缩放，Home 复位。`);
+    $('surface-canvas').setAttribute('aria-label', `${$('chart-description').textContent}的三维频率曲面。横轴环温 −30～45℃，纵深轴板换出水 0～80℃，竖轴频率。当前 TA ${state.ta}℃、板换出水 ${state.tw}℃。${results.map(item => `${window.FrequencySurface.palette[item.functionMode].label} 控制上限 ${item.result.upper} Hz、下限 ${item.result.lower} Hz${item.initial ? `、初始 ${item.initial.frequency} Hz` : ''}`).join('；')}。上限暖色，下限冷色，初始频率紫色，线条标示拐点。单击曲面同步环温与水温到查询输入；拖动或方向键旋转，Ctrl + 滚轮或加减键缩放，Home 复位。`);
     renderRuleSummary(result);
     const graphState = { ...state, targetTw:axisOffset === null ? null : graphTarget, deltaTwHpOff:graphHpOff };
     if (meshDirty) { surface.setData(clone(config), graphState, quietLimits); surfaceTargetTw = graphTarget; surfaceHpOffDeltaTw = graphHpOff; meshDirty = false; }

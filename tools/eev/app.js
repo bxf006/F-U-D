@@ -1,6 +1,6 @@
 (function(){
   'use strict';
-  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.4.3',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
+  const M=window.EEVModel,S=window.EEVStorage,VERSION='v1.5.1',$=id=>document.getElementById(id),keys=Object.keys(M.DEFAULTS);
   const fmt=n=>Number.isFinite(n)?(Number.isInteger(n)?String(n):Number(n.toFixed(2)).toString()):'—',signed=n=>(n>0?'+':'')+fmt(n),num=id=>$(id).value.trim()===''?NaN:Number($(id).value);
   const state={params:{...M.DEFAULTS},name:'默认参数',profiles:[],history:[],saved:null,ready:false,saving:false,storageAvailable:false,valid:true,revision:0,grid:null,minGrid:null,current:null,minCurrent:null,frequency:45,outlet:45,delta:null,water:45,ambient:7,range:M.plotRanges(),geometryKey:''};
   let previewTimer=0;
@@ -161,7 +161,7 @@
     state.ready=true;lock(false);preview();renderHistory();document.body.dataset.ready='true';
   }
 
-  function clearResults(){state.layers=null;renderBandLegend();updateBaseTable();$('minimumBand').textContent='';$('minimumLimited').textContent='—';$('minimumFloor').textContent='—';$('minimumPlotError').textContent=$('plotError').textContent='请先修正参数';for(const id of ['openingValue','rawOpeningValue','linkedMinimumValue','baseValue','correctionValue','minimumValue','minimumBase','outletCorrection'])$(id).textContent='—';$('pointCaption').textContent=$('minimumCaption').textContent='请填写有效参数和工况';}
+  function clearResults(){$('overlaySlicesKey').hidden=true;state.layers=null;renderBandLegend();updateBaseTable();$('minimumBand').textContent='';$('minimumLimited').textContent='—';$('minimumFloor').textContent='—';$('minimumPlotError').textContent=$('plotError').textContent='请先修正参数';for(const id of ['openingValue','rawOpeningValue','linkedMinimumValue','baseValue','correctionValue','minimumValue','minimumBase','outletCorrection'])$(id).textContent='—';$('pointCaption').textContent=$('minimumCaption').textContent='请填写有效参数和工况';}
   function setChartErrors(bad){$('plotError').hidden=$('minimumPlotError').hidden=!bad;for(const id of ['exportPng','exportMinimumPng','exportCsv','exportMinimumCsv'])$(id).disabled=bad;}
   function query(){const deltaInput=$('delta'),blank=deltaInput.value.trim()===''&&!deltaInput.validity.badInput,delta=blank?null:num('delta'),water=num('water'),frequency=num('frequency'),ambient=num('ambient');const linked=!blank;
     $('outlet').readOnly=linked;$('outlet').classList.toggle('derived-value',linked);
@@ -189,7 +189,7 @@
       state.layers=M.makeMinimumSurfaces(state.params,range);state.layerKey=layerKey;
     }
     if(!q.ambientValid){state.minGrid=null;}else if(!state.minGrid||state.minimumGeometryKey!==rangeKey){state.minGrid=M.makeMinimumGrid(state.params,q.ambient,range);state.minimumGeometryKey=rangeKey;}
-    $('showMinimumOverlay').disabled=!canLink;$('overlayLegend').hidden=!(canLink&&$('showMinimumOverlay').checked);$('constraintLegend').hidden=!canLink;$('overlayAxisHint').textContent=canLink?`出水＝进水 ${signed(q.delta)}°C`:'需填写有效温差';
+    $('showMinimumOverlay').disabled=!canLink;$('constraintLegend').hidden=!canLink;$('overlayAxisHint').textContent=canLink?`出水＝进水 ${signed(q.delta)}°C`:'需填写有效温差';
     $('linkStatus').classList.toggle('linked',canLink);$('linkStatus').textContent=canLink?`已联动：出水＝进水 ${signed(q.delta)}°C，频率 ${q.frequency} Hz。有效进水 ${fmt(state.grid.from)}～${fmt(state.grid.to)}°C，出水超出 0～80°C 的区域留空。`:q.linked?'温差或频率无效，请修正后联动。':'温差未填写：独立显示初始开度。填写温差后叠加最小开度，并执行下限修正。';
     updateReadouts();updateBaseTable();setChartErrors(false);
     $('plotError').textContent='请检查温差和运行频率';$('plotError').hidden=!!state.grid;$('exportPng').disabled=$('exportCsv').disabled=!state.grid;
@@ -264,10 +264,10 @@
       const evaluate=(x,y)=>M.combined(p,y,x,state.frequency,g.linked?state.delta:null).value;
       const surfaces=[{name:g.linked?'修正后初始开度':'初始开度',xNodes,yNodes,evaluate,palette:'initial',colorMin:g.min,colorMax:g.max}],lines=[];
       if($('showKnots').checked){for(const x of [25,45,70])if(x>=g.from&&x<=g.to)lines.push(...fixedX(x,yNodes,evaluate,{color:'#176f81',width:1.8,halo:true}));for(const y of [p.p357,p.p358])if(y>=-30&&y<=45)lines.push(...fixedY(y,xNodes,evaluate,{color:'#176f81',width:1.8,halo:true}));}
-      if(state.current&&$('showSlices').checked){lines.push(...fixedY(state.ambient,xNodes,evaluate,{color:'#195b6d',width:1.7,halo:true}),...fixedX(state.water,yNodes,evaluate,{color:'#cf7e39',width:1.7,halo:true}));}
+      const overlay=g.linked&&$('showMinimumOverlay').checked;
+      const minimum=(x,y)=>M.minimum(p,y,M.outletAt(x,g.delta),g.frequency).value;
       if(g.linked){
-        const minimum=(x,y)=>M.minimum(p,y,M.outletAt(x,state.delta),state.frequency).value;
-        if($('showMinimumOverlay').checked){
+        if(overlay){
           surfaces.push({name:'关联最小开度',xNodes,yNodes,evaluate:minimum,color:'#a28ac9',alpha:.48});
           if($('showKnots').checked){
             for(const y of M.AMBIENT_BREAKS){
@@ -279,9 +279,28 @@
         if($('showKnots').checked)lines.push(...constraintLines(xNodes,yNodes,minimum,evaluate));
       }
       if(g.from===g.to)for(const s of surfaces)lines.push(...fixedX(g.from,yNodes,s.evaluate,{color:s.color||'#176f81',width:2.5,halo:true}));
-      const points=[];if(state.current)points.push({x:state.water,y:state.ambient,z:state.current.value,label:String(state.current.value),color:'#dc8038'});if(g.linked&&state.current&&$('showMinimumOverlay').checked&&state.current.minimum!==state.current.value)points.push({x:state.water,y:state.ambient,z:state.current.minimum,color:'#9a77bc'});
-      initialChart.setData({yPositions:M.stepPositions(yNodes,g.linked?M.AMBIENT_BREAKS:[]),geometryKey:state.geometryKey+'|overlay:'+($('showMinimumOverlay').checked&&g.linked),xMin:M.BOUNDS.waterMin,xMax:M.BOUNDS.waterMax,yMin:-30,yMax:45,xTicks:axisTicks(M.BOUNDS.waterMin,M.BOUNDS.waterMax,10),yTicks:[-30,-15,0,15,30,45],xLabel:'进水 / °C',yLabel:'环温 TA / °C',zLabel:'开度 / 步',surfaces,lines,points,secondaryAxis:g.linked?{label:'出水 Tw_outlet / °C',from:g.from,to:g.to,map:x=>M.outletAt(x,g.delta)}:null,tooltip:(x,y)=>{const v=M.combined(state.params,y,x,state.frequency,g.linked?state.delta:null);return`环温 ${fmt(y)}°C · 进水 ${fmt(x)}°C\n修正前 ${v.initial} 步${v.linked?` · 最小开度 ${v.minimum} 步\n出水 ${fmt(v.outlet)}°C · ${state.frequency}Hz`:''}\n当前初始开度 ${v.value} 步\n点击定位此工况`;}});
+      const points=[];
+      if(state.current){
+        const x=state.water,y=state.ambient,{value,minimum:minValue}=state.current;
+        if($('showSlices').checked){
+          // 两条截线都经过精确输入点，小数工况也不吸附到整数网格。
+          const xs=xNodes.includes(x)?xNodes:[...xNodes,x].sort((a,b)=>a-b);
+          const ys=yNodes.includes(y)?yNodes:[...yNodes,y].sort((a,b)=>a-b);
+          lines.push(...fixedY(y,xs,evaluate,{color:'#195b6d',width:1.7,halo:true}),
+                     ...fixedX(x,ys,evaluate,{color:'#cf7e39',width:1.7,halo:true}));
+          if(overlay){
+            // 横轴仍用进水坐标，minimum 内部按温差转换为出水温度。
+            const style={color:'#7139a6',width:2.2,dashed:[8,5],halo:true};
+            lines.push(...fixedY(y,xs,minimum,style),...fixedX(x,ys,minimum,style));
+          }
+        }
+        points.push({x,y,z:value,label:overlay?'初始 '+value+' 步':String(value),color:'#dc8038'});
+        if(overlay)points.push({x,y,z:minValue,label:'最小 '+minValue+' 步',color:'#7139a6'});
+      }
+      initialChart.setData({yPositions:M.stepPositions(yNodes,g.linked?M.AMBIENT_BREAKS:[]),geometryKey:state.geometryKey+'|overlay:'+overlay,xMin:M.BOUNDS.waterMin,xMax:M.BOUNDS.waterMax,yMin:-30,yMax:45,xTicks:axisTicks(M.BOUNDS.waterMin,M.BOUNDS.waterMax,10),yTicks:[-30,-15,0,15,30,45],xLabel:'进水 / °C',yLabel:'环温 TA / °C',zLabel:'开度 / 步',surfaces,lines,points,secondaryAxis:g.linked?{label:'出水 Tw_outlet / °C',from:g.from,to:g.to,map:x=>M.outletAt(x,g.delta)}:null,tooltip:(x,y)=>{const v=M.combined(state.params,y,x,state.frequency,g.linked?state.delta:null);return`环温 ${fmt(y)}°C · 进水 ${fmt(x)}°C\n修正前 ${v.initial} 步${v.linked?` · 最小开度 ${v.minimum} 步\n出水 ${fmt(v.outlet)}°C · ${state.frequency}Hz`:''}\n当前初始开度 ${v.value} 步\n点击定位此工况`;}});
     }else initialChart.setData(null);
+    $('overlayLegend').hidden=!(g?.linked&&$('showMinimumOverlay').checked);
+    $('overlaySlicesKey').hidden=!(g?.linked&&state.current&&$('showMinimumOverlay').checked&&$('showSlices').checked);
     drawMinimum();
   }
   function drawMinimum(){

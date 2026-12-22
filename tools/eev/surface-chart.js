@@ -5,7 +5,45 @@
   const palettes={initial:[[64,89,173],[55,134,182],[56,179,189],[166,206,138],[243,187,90]],minimum:[[77,65,145],[111,91,172],[151,118,190],[189,151,198],[224,188,204]]};
   function color(value,min,max,palette='initial',alpha=1,shade=1){const stops=palettes[palette]||palettes.initial,t=clamp((value-min)/(max-min||1),0,1)*4,i=Math.min(3,Math.floor(t)),f=t-i,c=stops[i].map((v,k)=>Math.round((v*(1-f)+stops[i+1][k]*f)*shade));return `rgba(${c.join(',')},${alpha})`;}
   function niceStep(value){const mag=10**Math.floor(Math.log10(Math.max(value,.00001))),n=value/mag;return(n<=1?1:n<=2?2:n<=5?5:10)*mag;}
-  function line(ctx,points,stroke,width=1,dashed=false){if(points.length<2)return;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.setLineDash(dashed?[4,4]:[]);ctx.stroke();ctx.setLineDash([]);}
+  function line(ctx,points,stroke,width=1,dashed=false){if(points.length<2)return;ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.setLineDash(Array.isArray(dashed)?dashed:dashed?[4,4]:[]);ctx.stroke();ctx.setLineDash([]);}
+  function drawMarkers(ctx,points,project,floor,w,h){
+    if(!points.length)return;
+    ctx.save();
+    const paired=points.length===2;
+    const markers=points.map(point=>({...point,at:project(point.x,point.y,point.z)}));
+    const close=paired&&Math.abs(markers[0].at.y-markers[1].at.y)<12;
+    // 同一工况只画一条垂线。初始开度和最小开度重合时，保留双色同心标记。
+    markers.forEach((m,i)=>{
+      const end=markers[i+1]?.at||floor(m.x,m.y);
+      line(ctx,[m.at,end],m.color,1,true);
+    });
+    for(const [i,m] of markers.entries()){
+      const r=close?(i===0?7.5:3.7):5.5;
+      ctx.beginPath();ctx.arc(m.at.x,m.at.y,r,0,Math.PI*2);ctx.fillStyle=m.color;ctx.fill();
+      ctx.strokeStyle='white';ctx.lineWidth=close?1.6:2.5;ctx.stroke();
+    }
+    ctx.font='600 '+(paired?12:11)+'px "Segoe UI","Microsoft YaHei",sans-serif';
+    const widths=markers.map(m=>Math.ceil(ctx.measureText(m.label).width)+16);
+    const right=markers[0].at.x+12+Math.max(...widths)<=w-5;
+    const bh=paired?24:22,gap=4;
+    let prevBottom=0;
+    markers.forEach((m,i)=>{
+      const bw=widths[i],v=m.at;
+      const bx=clamp(right?v.x+12:v.x-12-bw,5,w-bw-5);
+      // 俯视时两个投影点可能只相隔几像素，读数分别放在上下两侧。
+      const by=clamp(i?v.y+9:v.y-bh-9,prevBottom+gap, h-5-bh-(paired&&!i?bh+gap:0));
+      prevBottom=by+bh;
+      if(paired){
+        const edge={x:right?bx:bx+bw,y:by+(i?5:bh-5)};
+        line(ctx,[v,edge],m.color,1.2);
+      }
+      ctx.beginPath();ctx.roundRect(bx,by,bw,bh,5);ctx.fillStyle='#fffffffa';ctx.fill();
+      ctx.strokeStyle=paired?m.color:'#dbe6eb';ctx.lineWidth=paired?1.1:.7;ctx.stroke();
+      ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=paired&&!i?'#af4e10':m.color;
+      ctx.fillText(m.label,bx+bw/2,by+bh/2+.5);
+    });
+    ctx.restore();
+  }
   class SurfaceChart {
     constructor(canvas,{tooltip,onPick,onViewChange,perspective=[-.62,.62]}={}){
       this.canvas=canvas;this.tooltip=tooltip;this.onPick=onPick;this.onViewChange=onViewChange;this.perspective=perspective;[this.yaw,this.pitch]=perspective;this.zoom=1;this.view='perspective';this.data=null;this.meshes=[];this.projected=[];this.drag=null;this.scheduled=0;
@@ -71,8 +109,12 @@
       this.meshes.forEach((mesh,si)=>{
         let walls=0;
         const points=mesh.rows.map(row=>row.map(q=>({...project(q.dataX,q.drawY,q.value),...q})));
-        if(!d.pickGrid&&si===0)for(const row of points)for(const q of row){
-          if(q.drawY===q.dataY)this.projected.push(q);
+        // 叠加图的两层都能悬停读数和点击定位。
+        if(!d.pickGrid)for(const row of points)for(const q of row){
+          if(q.drawY===q.dataY){
+            if(si>0)q.penalty=9; // 上下层投影重叠时优先定位初始开度。
+            this.projected.push(q);
+          }
         }
         for(let r=0;r<points.length-1;r++)for(let c=0;c<points[r].length-1;c++){
           // 相邻两排位于同一环温时，用上下沿构成竖面。开度相等的部分不重复着色。
@@ -104,7 +146,7 @@
       for(let z=zMin;z<=zMax+step*.01;z+=step){const q=project(d.xMin,d.yMax,z);ctx.textAlign='right';axisText(format(z),q.x-8,q.y-(z===zMin?10:4));}
       ctx.font='11px "Segoe UI","Microsoft YaHei",sans-serif';ctx.fillStyle='#476c7b';let q=p(d.xMin+(d.xMax-d.xMin)*.8,d.yMax);ctx.textAlign='center';ctx.fillText(d.xLabel,clamp(q.x+8,60,w-60),q.y+(d.legend?50:39));q=p(d.xMin,d.yMin);ctx.textAlign='left';ctx.fillText(d.yLabel,Math.max(10,q.x-70),q.y-(d.secondaryAxis?35:17));q=project(d.xMin,d.yMax,zMax);axisText(d.zLabel||'开度 / 步',q.x-6,q.y-19);
       if(d.secondaryAxis){const {from,to}=d.secondaryAxis;line(ctx,[p(from,d.yMin),p(to,d.yMin)],'#8b67b0',1.5);const label=(text,x,y,size=10)=>{ctx.font=`${size}px "Segoe UI","Microsoft YaHei",sans-serif`;const bw=ctx.measureText(text).width+8,bx=clamp(x-bw/2,3,w-bw-3);ctx.fillStyle='#ffffffed';ctx.fillRect(bx,y-size,bw,size+4);ctx.fillStyle='#754b9a';ctx.textAlign='center';ctx.fillText(text,bx+bw/2,y);};const ticks=[from,...d.xTicks.filter(x=>x>=from+6&&x<=to-6)];if(to-from>=6)ticks.push(to);for(const x of ticks){const v=p(x,d.yMin);line(ctx,[v,{x:v.x,y:v.y-4}],'#8b67b0',.8);label(format(d.secondaryAxis.map(x)),v.x,v.y-10);}const v=p((from+to)/2,d.yMin);label(d.secondaryAxis.label,v.x,v.y-54,11);}
-      for(const point of d.points||[]){const v=project(point.x,point.y,point.z),bottom=p(point.x,point.y);line(ctx,[v,bottom],point.color||'#e4843f',1,true);ctx.beginPath();ctx.arc(v.x,v.y,5.5,0,Math.PI*2);ctx.fillStyle=point.color||'#ec873d';ctx.fill();ctx.strokeStyle='white';ctx.lineWidth=2.5;ctx.stroke();if(point.label){ctx.font='600 11px "Segoe UI",sans-serif';const text=point.label,bw=ctx.measureText(text).width+15,bx=clamp(v.x+11,5,w-bw-5),by=clamp(v.y-29,5,h-28);ctx.beginPath();ctx.roundRect(bx,by,bw,22,5);ctx.fillStyle='#fffffff5';ctx.fill();ctx.strokeStyle='#dbe6eb';ctx.lineWidth=.7;ctx.stroke();ctx.textAlign='left';ctx.fillStyle=point.color||'#a66329';ctx.fillText(text,bx+7,by+15);}}
+      drawMarkers(ctx,d.points||[],project,p,w,h);
     }
     nearest(e){const rect=this.canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;let best=null,dist=256;for(const p of this.projected){const d=(p.x-x)**2+(p.y-y)**2+(p.penalty||0);if(d<dist){dist=d;best=p;}}return best;}
     pointerMove(e){if(this.drag){const dx=e.clientX-this.drag.x,dy=e.clientY-this.drag.y;if(Math.hypot(dx,dy)>3)this.drag.moved=true;if(this.drag.moved){this.yaw=this.drag.yaw+dx*.008;this.pitch=clamp(this.drag.pitch+dy*.006,.12,1.5);this.view='free';this.onViewChange?.(this.view);this.requestDraw();}return;}const point=this.nearest(e);if(!point||!this.tooltip){this.hideTooltip();return;}const rect=this.canvas.getBoundingClientRect();this.tooltip.textContent=this.data.tooltip?.(point.dataX,point.dataY,point.value)||`${format(point.dataX)} / ${format(point.dataY)}\n${format(point.value)}`;this.tooltip.hidden=false;this.tooltip.style.left=clamp(e.clientX-rect.left+14,4,this.canvas.parentElement.clientWidth-this.tooltip.offsetWidth-8)+'px';this.tooltip.style.top=clamp(e.clientY-rect.top+12,4,this.canvas.parentElement.clientHeight-this.tooltip.offsetHeight-8)+'px';}

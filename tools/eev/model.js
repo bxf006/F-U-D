@@ -251,7 +251,32 @@
     }
     return {rows,cols,boundaries};
   }
-  const api = Object.freeze({tableLayout,DEFAULTS,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
+  // 精简模式沿用区间表头。每个坐标都指向一个合并矩形，便于反查工况。
+  function mergeTableCells(data,layout) {
+    const rows=layout.rows.groups,cols=layout.cols.groups;
+    const grid=[];
+    let count=0;
+    for(let r=0;r<rows.length;r++){
+      const values=data.values[rows[r].representative],line=[];
+      for(let c=0;c<cols.length;){
+        const value=values[cols[c].representative];
+        let end=c+1;
+        while(end<cols.length&&values[cols[end].representative]===value)end++;
+        const above=grid[r-1]?.[c];
+        // 只有连续区段等宽且完全对齐时才能向下延伸，阶梯形区域分成多个矩形。
+        let cell;
+        if(above&&above.c===c&&above.colSpan===end-c&&above.value===value){
+          cell=above;cell.rowSpan++;
+        }else{
+          cell={r,c,rowSpan:1,colSpan:end-c,value};count++;
+        }
+        for(;c<end;c++)line.push(cell);
+      }
+      grid.push(line);
+    }
+    return {grid,count};
+  }
+  const api = Object.freeze({tableLayout,mergeTableCells,DEFAULTS,INITIAL_KEYS,MINIMUM_KEYS,BOUNDS,AMBIENT_BREAKS,AMBIENT_EDGES,FREQUENCY_BREAKS,BAND_FREQUENCIES,FREQUENCY_LABELS,validWater,shiftWater,inletWindow,outletAt,normalizeParams,floorSteps,validate,baseOpening,correction,corrected,minimumBase,minimum,combined,makeGrid,plotRanges,sampledAxis,stepPositions,makeMinimumSurfaces,minimumSurfaceCsv,linkedClampSegments,makeMinimumGrid,point,csv,minimumCsv});
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.EEVModel = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

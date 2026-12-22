@@ -114,12 +114,12 @@
           <div class="chart-toolbar"><div class="legend"><label><input id="show-upper" type="checkbox" checked><i class="upper-dot"></i>控制上限</label><label><input id="show-lower" type="checkbox" checked><i class="lower-dot"></i>频率下限</label><label><input id="show-initial" type="checkbox" checked><i class="initial-dot"></i>初始频率</label><label><input id="show-breaks" type="checkbox"><i class="break-line-key"></i>拐点线</label></div><span class="point-legend"><i></i>当前工况</span></div>
           <div class="mode-legend" id="mode-legend" aria-label="各功能模式的上限暖色、下限冷色、初始频率紫色图例"></div>
           <div class="plot-container" id="plot-container">
-            <canvas id="surface-canvas" tabindex="0" role="img" aria-label="三维频率曲面。横轴为环温 TA，纵深轴为板换出水 Tw_outlet，竖轴为频率。单击曲面同步查询输入，拖动旋转，滚轮缩放，方向键旋转，Home 复位。"></canvas>
+            <canvas id="surface-canvas" tabindex="0" role="img" aria-label="三维频率曲面。横轴为环温 TA，纵深轴为板换出水 Tw_outlet，竖轴为频率。单击曲面同步查询输入，拖动旋转，Ctrl + 滚轮缩放，方向键旋转，Home 复位。"></canvas>
             <div class="surface-tooltip" id="surface-tooltip" role="tooltip" hidden></div>
             <div class="plot-status" id="plot-status" hidden>参数待修正 · 曲面保留上一次有效结果</div>
           </div>
           <p class="overlap-note" id="overlap-note" hidden>相同曲面以各模式分色条带显示；各功能模式的下限相同。</p>
-          <div class="chart-footer"><span><span aria-hidden="true">⤧</span> 点击查询<span class="dot-separator">·</span>拖动旋转<span class="dot-separator">·</span>滚轮缩放</span><span id="point-label">TA 7℃ / 板换出水 35℃</span></div>
+          <div class="chart-footer"><span><span aria-hidden="true">⤧</span> 点击查询<span class="dot-separator">·</span>拖动旋转<span class="dot-separator">·</span>Ctrl + 滚轮缩放</span><span id="point-label">TA 7℃ / 板换出水 35℃</span></div>
         </div>
 
         <div class="priority-notice" id="priority-notice" role="status" hidden></div>

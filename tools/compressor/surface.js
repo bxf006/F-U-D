@@ -78,6 +78,7 @@
       canvas.addEventListener('lostpointercapture', stop);
       canvas.addEventListener('pointerleave', () => this.hideTooltip());
       canvas.addEventListener('wheel', event => {
+        if (!event.ctrlKey) { this.hideTooltip(); return; }
         event.preventDefault();
         this.hideTooltip();
         this.zoom = Math.min(1.6, Math.max(0.6, this.zoom * Math.exp(-event.deltaY * 0.001)));

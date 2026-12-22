@@ -6,7 +6,7 @@ window.toolCatalog = [
     path: 'tools/eev/index.html',
     description: '计算初始开度与最小开度，查看进出水温差对开度的影响。',
     tags: ['温差联动', '三维曲面', '数据导出'],
-    keywords: 'EEV 电子膨胀阀 制热 最小开度 热力图 开度查询 阶梯曲面 二维表 区间 逐度 拐点 CSV P参数调试',
+    keywords: 'EEV 电子膨胀阀 制热 最小开度 热力图 开度查询 阶梯曲面 二维表 精简 区间 逐度 叠加截线 拐点 CSV P参数调试',
     image: 'assets/valve.svg',
     icon: 'valve',
     color: 'teal'
