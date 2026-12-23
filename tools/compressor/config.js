@@ -25,7 +25,87 @@ window.quietLimits = {
 
 window.COMPRESSOR_CONFIGS = [
   {
-    id: 'p-8kw',
+    id: '5.0SP',
+    name: '5kW参数',
+    heatingCapacityKw: 5,
+    parameters: {
+      // 制热 Boost：四个环温分界点、三个频率平台。
+      P263: -10,
+      P264: -5,
+      P265: 5,
+      P266: 30,
+      P267: 95,
+      P268: 83,
+      P269: 50,
+      P270: 0,   // 制热 Normal 降低比例（%），仅 TA >= P264 时生效。
+      P271: -7,  // 制热 ECO 环温分界点。
+      P272: 5,
+      P273: 72,  // 制热 ECO 低环温频率。
+      P274: 35,  // 制热 ECO 高环温频率。
+
+      // 制冷 Boost、Normal、ECO。
+      P278: 35,
+      P279: 45,
+      P280: 82,
+      P281: 57,
+      P282: 0,
+      P283: 21,
+      P284: 35,
+      P285: 45,
+      P286: 70,
+
+      // 制热 / 热水、制冷的下限。
+      P290: 20,
+      P291: 60,
+      P292: 40,
+      P293: -5,
+      P294: 20,
+      P295: 60,
+      P296: 35
+    }
+  },
+{
+    id: '7.0SP',
+    name: '7kW参数',
+    heatingCapacityKw: 7,
+    parameters: {
+      // 制热 Boost：四个环温分界点、三个频率平台。
+      P263: -10,
+      P264: -5,
+      P265: 5,
+      P266: 30,
+      P267: 95,
+      P268: 83,
+      P269: 50,
+      P270: 0,   // 制热 Normal 降低比例（%），仅 TA >= P264 时生效。
+      P271: -7,  // 制热 ECO 环温分界点。
+      P272: 5,
+      P273: 72,  // 制热 ECO 低环温频率。
+      P274: 35,  // 制热 ECO 高环温频率。
+
+      // 制冷 Boost、Normal、ECO。
+      P278: 35,
+      P279: 45,
+      P280: 82,
+      P281: 57,
+      P282: 0,
+      P283: 21,
+      P284: 35,
+      P285: 45,
+      P286: 70,
+
+      // 制热 / 热水、制冷的下限。
+      P290: 20,
+      P291: 60,
+      P292: 40,
+      P293: -5,
+      P294: 20,
+      P295: 60,
+      P296: 35
+    }
+  },
+{
+    id: '8.0SP',
     name: '8kW参数',
     heatingCapacityKw: 8,
     parameters: {
@@ -59,13 +139,13 @@ window.COMPRESSOR_CONFIGS = [
       P291: 65,
       P292: 30,
       P293: -5,
-      P294: 30,
+      P294: 20,
       P295: 60,
       P296: 35
     }
   },
   {
-    id: 'p-12kw',
+    id: '12.0SP',
     name: '12kW参数',
     heatingCapacityKw: 12,
     parameters: {
@@ -105,7 +185,7 @@ window.COMPRESSOR_CONFIGS = [
     }
   },
   {
-    id: 'p-16kw',
+    id: '16.0SP',
     name: '16kW参数',
     heatingCapacityKw: 16,
     parameters: {
@@ -136,13 +216,12 @@ window.COMPRESSOR_CONFIGS = [
 
       // 制热 / 热水、制冷的下限。
       P290: 20,
-      P291: 70,
+      P291: 60,
       P292: 40,
       P293: -5,
       P294: 20,
       P295: 60,
       P296: 35
     }
-
   }
 ];
